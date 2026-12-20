@@ -1,0 +1,14 @@
+为了方便你的使用，蛙蛙为你提供了2种文件
+A.打包好地Tank2004
+B.没有打包的Tank2004
+
+说明：
+A,B都是一个游戏
+
+A.打包的Tank2004,其实是把Tank2004.lav,TankMap.dat做成了一个包文件,需要用FtpLink3.0以上才能传输到文曲星上，这样可以很方便的把Tank2004.lav ,TankMap.dat同时传入文曲星。
+
+B.没有打包的游戏包含 Tank2004.lav,TankMap.dat两个文件。有些星迷可能对Pac文件不会使用或者手头上没有FtpLink3.0,所以提供了没有打包文件。这样,你可以使用低版本的FtpLink把Tank2004.lav传输到文曲星上，然后把TankMap.dat文件传输到文曲星的 LavaData文件夹(注意大小写)内。就可以了。
+
+
+
+
