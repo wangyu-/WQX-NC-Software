@@ -1,0 +1,81 @@
+;我闲来无事就试着写写filelist的代码
+;我看大家都是在用ＥＡＳＴＳＵＮ的filelist
+;我便写了个小字体的请大家指教
+;大家若想用在自己的程序中就随便用吧
+;下面有打包的代码和
+
+;；；；；；；；；；；；；；；；；；；；；；；；；；；；；；；；；；；；；
+;；；这是演试程序，可以用ＺＨＡＯＦＥＩＸＸＸ的编译器编译；；；；；；；；
+  .ORG $4000
+  .DB $AE,$EE,$EA,$00,$20,$00,$20
+      JMP Main
+  .DB $DA,$02,$31,$02,$FF,$FF
+  .INCLUDE "FileList.txt"
+Main:
+  JSR filelist
+  BCC pn
+  INT $C737
+  INT $C72A
+  LDX #$0E
+notpn:
+  LDA word2-1,X
+  STA $02BF,X
+  DEX
+  BNE notpn
+  JMP pn2
+pn:
+  INT $C737
+  INT $C72A
+  LDX #$0B
+pn1:
+  LDA word-1,X
+  STA $02BF,X
+  DEX
+  BNE pn1
+  LDA #$10
+  STA $80
+  LDA #$18
+  STA $81
+  LDA #$DA
+  STA $82
+  LDA #$02
+  STA $83
+  LDX DIR_NUM
+  INX
+  INX
+  LDY #$00
+pn4:
+  LDA #$2F
+  STA ($82),Y
+  INC $82
+pn3:
+  LDA ($80),Y
+  STA ($82),Y
+  BEQ pn5
+  INY
+  CPY #$0E
+  BNE pn3
+pn5:
+  DEX
+  BEQ pn2
+  CLC
+  LDA #$10
+  ADC $80
+  STA $80
+  TYA
+  LDY #$00
+  ADC $82
+  STA $82
+  LDA #$00
+  ADC $83
+  STA $83
+  JMP pn4
+pn2:
+  INT $C719
+  INT $C006
+  RTS
+word:
+.DB "文件路径为:"
+word2:
+.DB "没有选择文件！"
+
