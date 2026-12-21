@@ -1,0 +1,192 @@
+//是男人就撑20秒
+//版本 V 0。2
+//作者：Eastsun
+//2004.10.16 pm
+#loadall
+#define DTIME 100*256/1000
+#define ROW 15
+#define COL 5
+char px[2*(ROW+COL)],py[2*(ROW+COL)];
+char vx[2*(ROW+COL)],vy[2*(ROW+COL)];
+char mx,my;
+char ms;
+char tg;
+int i,t;
+void Init()
+{
+ srand(Getms()+10);
+ for(i=0;i<ROW;i++)
+ {
+  px[i]=6+i*148/(ROW-1)+rand()%5-2;
+  py[i]=6+rand()%5-2;
+  t=rand()%9;
+  if(t>3) vx[i]=0;
+  else if(t>1) vx[i]=147;
+  else vx[i]=1;
+  t=rand()%7;
+  if(t>1) vy[i]=1;
+  else vy[i]=2;
+  px[i+ROW+COL]=6+i*148/(ROW-1)+rand()%5-2;
+  py[i+ROW+COL]=74+rand()%5-2;
+  t=rand()%9;
+  if(t>3) vx[i+ROW+COL]=0;
+  else if(t>1) vx[i+ROW+COL]=147;
+  else vx[i+ROW+COL]=1;
+  t=rand()%7;
+  if(t>1) vy[i+ROW+COL]=67;
+  else vy[i+ROW+COL]=66;
+  }
+ for(i=0;i<COL;i++)
+ {
+  px[ROW+i]=154+rand()%5-2;
+  py[ROW+i]=18+i*68/COL+rand()%5-2;
+  t=rand()%9;
+  if(t>3) vy[ROW+i]=0;
+  else if(t>1) vy[ROW+i]=1;
+  else vy[ROW+i]=67;
+  t=rand()%7;
+  if(t>1) vx[ROW+i]=147;
+  else vx[ROW+i]=146;
+  px[2*ROW+COL+i]=6+rand()%5-2;
+  py[2*ROW+COL+i]=18+i*68/COL+rand()%5-2;
+  t=rand()%9;
+  if(t>3) vy[2*ROW+COL+i]=0;
+  else if(t>1) vy[2*ROW+COL+i]=1;
+  else vy[2*ROW+COL+i]=67;
+  t=rand()%7;
+  if(t>1) vx[2*ROW+COL+i]=1;
+  else vx[2*ROW+COL+i]=2;
+  }
+}//
+
+void Run()
+{
+ for(i=0;i<2*(ROW+COL);i++)
+ {
+  px[i]=(px[i]+vx[i]-6)%148+6;
+  py[i]=(py[i]+vy[i]-6)%68+6;
+  }
+}// 
+void Draw()
+{
+ ClearScreen();
+ for(i=0;i<2*(ROW+COL);i++)
+  Block(px[i],py[i],px[i]+2,py[i]+2,1);
+ Block(mx,my,mx+3,my+3,1);
+ Refresh();
+}
+long Check()
+{
+ for(t=my-1;t<=my+4;t++)if(GetPoint(mx-1,t)||GetPoint(mx+4,t))return 1;
+ for(t=mx;t<=mx+3;t++)if(GetPoint(t,my-1)||GetPoint(t,my+4))return 1;
+ return 0;
+}//
+  
+void main()
+{
+ begin:
+ mx=80;
+ my=40;
+ Init();
+ while(1)
+ {
+  ms=Getms();
+  Draw();
+  //getchar();
+  if(Check())
+  {
+   ClearScreen();
+   TextOut(16,20,"Fail!!",0x81);
+   Refresh();
+   getchar();
+   goto begin;
+   }
+  Run();
+  if(CheckKey(0x1b))exit(0);
+  if(CheckKey('a')&&mx>6)mx--;
+  if(CheckKey('s')&&my<74)my++;
+  if(CheckKey('d')&&mx<154)mx++;
+  if(CheckKey('w')&&my>6) my--;
+  ms=Getms()-ms;
+  if (ms<DTIME) Delay(((DTIME-ms)*1000)>>8);
+
+  
+  }
+}
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+  
