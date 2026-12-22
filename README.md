@@ -2,7 +2,15 @@
 
 文曲星 NC1020/2000/2600软件搜集
 
-<img width="814" height="377" alt="image" src="https://github.com/user-attachments/assets/a76a07ea-cc92-49e0-bcc9-f26f3dacc111" />
-
+![image_sample](sample.png)
 
 [模拟器在这里](https://github.com/wangyu-/NC2000)
+
+
+### 版权声明 / Copyright Notice
+
+本仓库仅收录 2016 年及以前由文曲星爱好者制作的第三方软件，不包含任何金远见官方固件、词典库或官方软件（及其修改衍生品）。
+
+所有内容仅用于历史软件抢救、归档与怀旧研究，严禁用于任何商业用途。
+
+所有软件的版权归原作者所有。如原作者或权利人不希望自己的作品被收录，请通过提交 Issue 或邮件联系，核实后将第一时间彻底移除。
