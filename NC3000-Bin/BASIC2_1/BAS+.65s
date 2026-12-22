@@ -1,0 +1,491 @@
+INT:	.MACRO BRK_PARAM
+	.DB $00
+	.DW BRK_PARAM
+	.ENDM
+		.ORG $A975
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;指令NEW
+;NEW WORD ADD
+;指定地址ADD到 $6000为用户内存，即系统不占用这段内存.ADD的值必需大于批量法地址适当值
+;否则会因为变量没有或不足内存存放而出错，
+;批量法地址：当BAS文件小于8K时，为8192+BAS文件大小;当BAS文件大于等于8K时为9216
+;使用该指另可能导至某些变量丢失，建议在没有定义任何变量前使用
+SetRam:		JSR GetWordX	;不检查逗号取字
+		CPY $B8C7
+		SBC $B8C8
+		BCC SRL1
+		CPY #$01
+		LDA $41
+		SBC #$60
+		BCS SRL1
+		STY $601C
+		STY $B991
+		STY $B8D1
+		STY $B8CF
+		LDA $41
+		STA $6021
+		STA $B992
+		STA $B8D2
+		STA $B8D0
+		RTS
+SRL1:		LDX #$06	;OUT OF MEMORY ERROR
+		JMP $679F
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;指令RUN
+;RUN STR FILE
+;运行一个BAS文件
+RunBasFile:	JSR GetStringX	;不检查逗号取字符串
+		JSR WriteFileName
+		PHA
+		JSR CloseAll
+		PLA
+		BEQ RBFL1
+		LDX #$39
+		LDA $088C,X
+		STA $BA60,X
+		.DB $CA,$D0,$F7
+		LDA #$4C
+		STA $6051
+		LDA #$61
+		STA $6052
+		LDA #$60
+		STA $6053
+		JMP $6000
+RBFL1:		LDX #$14 	;FILE OPEN ERROR
+		JMP $679F
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;指令LOAD
+;LOAD STR FILE,WORD DES[,WORD LENGTH]
+;将文件名为FILE的bin代码文件载入到地址DES，若不指定载入长度则默认为 $800,载入后关闭文件
+;使用后检查地址$AF6C(44908)的值,为1成功,否则失败
+LoadBinFile:	LDA #$01
+		STA $AF6C
+		JSR GetStringX	;不检查逗号取字符串
+		JSR WriteFileName
+		BEQ LBFL1
+		JSR GetWord	;检查逗号并取字
+		STY $E0
+		STA $E1
+		LDA #$00
+		STA $08C6
+		LDA #$08
+		STA $08C7
+		JSR CheckComma	;检查逗号以确定是否忽略参数LENGTH
+		BNE LBFL2
+		JSR GetWord
+		STY $08C6
+		STA $08C7
+LBFL2:		LDA #$80
+		STA $08C9
+		INT $0515
+		BCS LBFL1
+		INT $0516
+		BCS LBFL1
+		INT $0517
+		RTS
+LBFL1:		DEC $AF6C
+		RTS
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;关闭所有文件
+CloseAll:	LDA $08FA
+		BEQ CAL1
+		TAX
+		DEX
+		STX $08C8
+		INT $0517
+		JMP CloseAll
+CAL1:		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;取文件名
+;取字符串后使用
+;将取得的字符串写入$88d并以00结尾
+WriteFileName:	STA $40
+		BEQ WFNL1
+		LDX #$00
+		LDY #$00
+WFNL3:		LDA($44),Y
+		CMP #$1F
+		BEQ WFNL2
+		STA $088D,X
+		INX
+		CPX #$39
+		BEQ WFNL4
+WFNL2:		INY
+		CPY $40
+		BNE WFNL3
+WFNL4:		LDA #$00
+		STA $088D,X
+		TXA
+WFNL1:		RTS
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;取一字数据放在 $40(Y),$41(A)。
+GetWord:	JSR GetComma	;检查逗号
+GetWordX:	JSR $7D2C	;取一字
+		JMP $8617
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;取一字节数据放在X(先做逗号检查)
+GetByte:	JSR $9CF2
+;上面以包含逗号检查
+		JMP $85C7
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;取一字节数据放在X(不做逗号检查)
+GetByteX:	LDY #$00
+		JSR $663A
+;上面不包含逗号检查
+		JMP $85C7
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;取一字符串,地址放在 $44,$45,长度在A,若该字符串包含汉字字符则含有字符 $1F，需要你自己除去
+GetString:	JSR GetComma	;检查逗号
+GetStringX:	JSR $9B7A	;取一字符串
+		BIT $B808
+		BMI GSL1
+		LDX #$01	;SYNTAX ERROR
+		JMP $679F
+GSL1:		JMP $84B6
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;取逗号
+GetComma:	JSR CheckComma
+		BEQ GCL1
+		LDX #$01	;SYNTAX ERROR
+		JMP $679F
+GCL1:		INC $5E
+		BNE GCL2
+		INC $5F
+GCL2:		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;检查是否逗号
+CheckComma:	LDY #$00
+		LDA($5E),Y
+		CMP #$2C
+		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;取文件名:取得一字符串并写入$88d并以00结尾
+GetFileName
+		JSR GetString
+		jmp WriteFileName
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;x,y:X,Y
+;picture source:$90,$91
+;width,hight:$92,$93
+;mode :$94(当第6位为1时向缓冲区作图,否则直接画在屏幕上)
+;0-2位:=0:Copy,=1:Not,=2:Or,=3:And,=4:Xor
+;缓冲区默认在$59c0
+lx=	$84	;locate x
+ly=	$85	;locate y
+pw=	$86	;pic width
+ph=	$87	;pic hight
+sl=	$82	;source l
+sh=	$83	;source h
+v0=	$88 	
+v1=	$89 	
+v2=	$8a 	
+v3=	$8b 	
+v4=	$8c 	
+v5=	$8d 	
+v6=	$8e 	
+td=	$02a0
+GraphBuffer
+		.dw $59c0
+WBdata
+		.db $00,$80,$c0,$e0,$f0,$f8,$fc,$fe
+sWBCase:
+		.dw sWBCopy,sWBNot,sWBOr,sWBAnd,sWBXor,sWBCopy,sWBNot,sWBOr
+
+
+sWriteBlock
+
+		lda $90
+		sta sl
+		lda $91
+		sta sh		
+		lda $92
+		sta pw
+		beq sWBL0
+		lda $93
+		sta ph
+		beq sWBL0
+		stx lx
+		sty ly
+		cpx #160
+		bcc sWBL1
+sWBL0		
+		rts
+sWBL1 		
+		cpy #80
+		bcc sWBL2
+		rts
+sWBL2
+		lda $94
+		and #$07
+		asl
+		tax
+		lda sWBCase,x
+		sta $40
+		lda sWBCase+1,x
+		sta $41		
+		lda lx
+		and #$07
+		sta v0		;v0=lx%8
+		clc
+		adc pw		
+		sta v1		;v1=lx%8+pw
+		and #$07
+		sta v2		;v2=(lx%8+pw)%8
+		lda lx
+		lsr
+		lsr
+		lsr
+		sta v4		;v4=lx/8
+		lda v1
+		lsr
+		lsr
+		lsr
+		sta v3		;v3=(lx%8+pw)/8
+		lda v2
+		beq sWBL3
+		inc v3		;if (v2) v3++
+sWBL3
+		clc
+		lda v3
+		adc v4
+		cmp #21
+		bcc sWBL4
+		sec
+		lda #20
+		sbc v4
+		sta v3		
+		lda #$00
+		sta v2		;if (v3+v4>20) {v3=20-v4;v2=0}
+
+sWBL4		
+		lda pw
+		pha
+		lsr
+		lsr
+		lsr
+		sta pw
+		pla
+		and #$07
+		beq sWBL8
+		inc pw
+sWBL8
+		LDA #$C0
+		STA $80
+		LDA #$19
+		STA $81
+		lda $94
+		and #$40
+		beq sWBL12		;mode 的 bit6是否为1?
+		lda GraphBuffer		;是,指向缓冲区
+		sta $80
+		lda GraphBuffer+1
+		sta $81
+sWBL12
+		LDX #$14
+sWBL9
+		CLC
+		LDA ly
+		ADC $80
+		STA $80
+		LDA $81
+		ADC #$00
+		STA $81
+		DEX
+		BNE sWBL9
+		LDA v4
+		CLC
+		ADC $80
+		STA $80
+		LDA #$00
+		ADC $81
+		STA $81		;$80,$81=ly*20+$19c0+v4
+		ldx ph
+sWBL6
+		TXA
+		PHA
+		
+		ldy #$00
+sWBL5
+		lda ($80),y
+		sta td,y
+		iny
+		cpy v3
+		bne sWBL5
+		
+		dey
+		ldx v2
+		lda WBdata,x
+		eor #$ff
+		and td,y
+		sta v6
+		
+		ldy #$00
+		lda td,y
+		ldx v0
+		and WBdata,x
+		sta v5
+		jsr sWBModeCase
+		
+		ldy #$00
+sWBL7
+		lda td,y
+		sta ($80),y
+		iny
+		cpy v3
+		BNE sWBL7
+		
+		LDA lx
+		BNE sWBL10
+		LDY #$00
+		LDA ($80),y
+		AND #$7f
+		STA ($80),y
+		
+sWBL10		pla
+		tax
+		LDA #$14
+		CLC
+		ADC $80
+		STA $80
+		LDA #$00
+		ADC $81
+		STA $81
+		INC ly
+		LDA ly
+		CMP #80
+		bcs sWBL11
+		dex
+		bne sWBL6
+sWBL11
+		RTS
+sWBModeCase
+		jmp ($0040)
+sWBCopy
+		ldy #$00
+sWBCopyL1
+		lda (sl),y
+		sta td,y
+		iny
+		cpy v3
+		bne sWBCopyL1
+		jmp sWBsub2
+		
+sWBNot		
+		ldy #$00
+sWBNotL1
+		lda (sl),y
+		eor #$ff
+		sta td,y
+		iny
+		cpy v3
+		bne sWBNotL1
+		jmp sWBsub2
+		
+sWBOr
+		jsr sWBsub1
+		ldy #$00
+sWBOrL1
+		lda (sl),y
+		ora td,y
+		sta td,y
+		iny
+		cpy v3
+		bne sWBOrL1
+		jmp sWBsub2
+sWBAnd
+		jsr sWBsub1
+		ldy #$00
+sWBAndL1
+		lda (sl),y
+		and td,y
+		sta td,y
+		iny
+		cpy v3
+		bne sWBAndL1
+		jmp sWBsub2
+sWBXor		
+		jsr sWBsub1
+		ldy #$00
+sWBXorL1
+		lda (sl),y
+		eor td,y
+		sta td,y
+		iny
+		cpy v3
+		bne sWBXorL1
+		jmp sWBsub2
+		
+		
+		
+		
+sWBsub1			
+		ldx v0
+sWBsub1L3
+		beq sWBsub1L1
+		clc
+		php
+		ldy v3
+sWBsub1L2	
+		dey
+		lda td,y
+		plp
+		rol
+		php
+		sta td,y
+		cpy #$00
+		bne sWBsub1L2
+		plp
+		dex
+		jmp sWBsub1L3 
+sWBsub1L1
+		rts	
+		
+sWBsub2		
+		clc
+		lda sl
+		adc pw
+		sta sl
+		lda sh
+		adc #$00
+		sta sh
+		ldx v0
+sWBsub2L3
+		beq sWBsub2L1
+		clc
+		php
+		ldy #$00
+sWBsub2L2	
+		lda td,y
+		plp
+		ror
+		php
+		sta td,y
+		iny
+		cpy v3
+		bne sWBsub2L2
+		plp
+		dex
+		jmp sWBsub2L3 
+sWBsub2L1
+		ldx v0
+		beq sWBsub2L4
+		ldy #$00
+		lda td,y
+		ora v5
+		sta td,y
+sWBsub2L4
+		ldx v2
+		beq sWBsub2L5
+		ldy v3
+		dey
+		lda td,y
+		and WBdata,x
+		ora v6
+		sta td,y
+sWBsub2L5
+		rts		
+
+		

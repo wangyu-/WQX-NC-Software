@@ -1,0 +1,1067 @@
+		.org $5000
+
+INT:	.MACRO BRK_PARAM
+	.DB $00
+	.DW BRK_PARAM
+	.ENDM
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;函数地址记录及原型
+		.DW FileOpen		;CALL FOPEN,STR FILE,BYTE MODE[,BYTE ATTR1,BYTE ATTR2]
+		.DW FileRead		;CALL FREAD,WORD DES,WORD LENGTH[,WORD FSEEK1[,WORD FSEEK2]]
+		.DW FileWrite		;CALL FWRITE,WORD DES,WORD LENGTH[,WORD FSEEK1[,WORD FSEEK2]]
+		.DW FileClose		;CALL FCLOSE
+		.DW OpenDir		;CALL OPENDIR,STR DIR
+		.DW DeleteDir		;CALL DELDIR,STR DIR
+		.DW DeleteFile		;CALL DELFILE,STR FILE
+		.DW OutTxt		;CALL OUTTXT,STR STRING,BYTE X,BYTE Y,BYTE FONT[,BYTE MODE]
+		.DW WriteBlock		;CALL WRITEBLK,WORD DES,byte X,byte Y,byte WIDTH,byte HIGHT[,byte MODE]
+		.DW DataMove		;CALL DATAMOVE,WORD DES,WORD SOR,WORD LENGTH
+		.DW FadeIn		;CALL FADEIN
+		.DW FadeOut		;CALL FADEOUT
+		.DW SetGraphBuf		;CALL SETGB,WORD DES
+		.DW ScrX		;CALL SCRX,BYTE MODE
+		.DW DataFill		;CALL DATAFILL,WORD DES,WORD LENGTH,BYTE DATA
+		.DW ProcessBar		;CALL PROBAR,WORD TOTAL,WORD NOW,BYTE MODE
+		.DW Help		;CALL HELP,WORD DES
+		.DW NandRead		;CALL NANDREAD,WORD DES,WORD LENGTH,WORD NANDNUM,WORD OFFSET
+		.dw Refresh		;CALL REFRESH
+		.dw ClsGB		;CALL CLSGB
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;地址定义,编译bas+.65s后获得		
+;取一字符串,地址放在 $44,$45,长度在A,若该字符串包含汉字字符则含有字符 $1F，需要你自己除去
+GetString= 	$AA64
+
+;取一字数据放在 $40(Y),$41(A)
+GetWord=	$AA4d
+
+;取一字节数据放在X
+GetByte=	$AA56
+
+;检查是否逗号
+CheckComma=	$AA88
+
+;取逗号
+GetComma=	$AA77
+
+;取文件名:取得一字符串并写入$88d并以00结尾
+GetFileName=	$AA8f
+
+;帖图函数		
+;x,y:X,Y
+;picture source:$90,$91
+;width,hight:$92,$93
+;mode :$94
+sWriteBlock=	$aaaf
+
+;图形缓冲区地址
+GraphBuffer=	$aa95
+
+
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;将图形缓冲区的内容发送到屏幕
+;CALL REFRESH
+Refresh
+		LDA GraphBuffer
+		STA $82
+		LDA GraphBuffer+1
+		STA $83
+		LDA #$C0
+		STA $80
+		LDA #$19
+		STA $81
+		LDA #$40
+		STA $84
+		LDA #$06
+		STA $85
+		Jmp DMLOOP
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;清除图形缓冲区的内容
+;CALL CLSGB
+ClsGB:		LDA GraphBuffer
+		STA $80
+		LDA GraphBuffer+1
+		STA $81
+		LDA #$00
+		TAY
+		LDX #$06
+CGBL1:		STA ($80),Y
+		INY
+		BNE CGBL1
+		INC $81
+		DEX
+		BNE CGBL1
+CGBL3:		STA ($80),Y
+		INY
+		CPY #$40
+		BNE CGBL3
+		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;设置图形缓冲区(默认为$59c0)
+;CALL SETGB,WORD DES
+;将DES设置为图形缓冲区首地址
+SetGraphBuf
+		JSR GetWord
+		STY GraphBuffer
+		STA GraphBuffer+1
+		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;读NAND
+;CALL NANDREAD,WORD DES,WORD LENGTH,WORD NANDNUM,WORD OFFSET
+;读取nand块号为NANDNUM的OFFSET处的LENGTH字节数据到地址DES
+NandRead:	JSR GetWord
+		STY $F0
+		STA $F1
+		JSR GetWord
+		STY $09D2
+		STA $09D3
+		JSR GetWord
+		STY $0888
+		STA $0889
+		JSR GetWord
+		STY $088A
+		STA $088B
+		INT $0505
+		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;进度条
+;CALL PROBAR,WORD TOTAL,WORD NOW,BYTE MODE
+;总长度:TOTAL
+;当前长度:NOW
+;MODE=0 百分比显示,=1数字显示
+ProcessBar:	JSR GetWord
+		STY $88
+		STA $89
+		JSR GetWord
+		STY $86
+		STA $87
+		JSR CheckComma
+		BNE PBL1
+		JSR GetByte
+		JMP PBL2
+PBL1:		LDX #$00
+PBL2:		STX $83
+		INT $014B
+		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;帮助文字
+;CALL HELP,WORD DES
+;将地址DES处的内容(以$00,$00结尾)显示为帮助信息
+Help:		JSR GetWord
+		STY $A6
+		STA $A7
+		INT $CB09
+		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;数据填充
+;CALL DATAFILL,WORD DES,WORD LENGTH,BYTE DATA
+;用数据DATA填充开始地址为DES长度为LENGTH的内存
+DataFill:	JSR GetWord
+		STY $80
+		STA $81
+		JSR GetWord
+		JSR GetByte
+		LDY #$00
+		LDA $41
+		BEQ DataFL1
+DataFL3:	TXA
+DataFL2:	STA ($80),Y
+		INY
+		BNE DataFL2
+		INC $81
+		DEC $41
+		BNE DataFL3
+DataFL1:	TXA
+DataFL5:	CPY $40
+		BEQ DataFL4
+		STA ($80),Y
+		INY
+		JMP DataFL5
+DataFL4:	RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;滚屏一个像素
+;CALL SCRX,BYTE MODE[,WORD DES,BYTE WORH]
+;指定地址DES中的宽或高(以字节计算,上下滚屏时为高(此时宽为20字节),左右滚屏时为宽(此时高为80))为WORH的图片一起参与滚屏,该图片将滚屏入屏幕(或图形缓冲区),缺省为空白图片
+;MODE的bit6=1为缓冲区滚屏,否则为直接在屏幕上滚屏
+;bit0-1意义是:
+;0,1,2,3分别为上下左右滚屏
+ScrX:		JSR GetByte
+		stx $a4
+		lda #$00
+		sta $a5		;缺省为空白图片
+		jsr CheckComma
+		bne SXCL1
+		jsr GetWord
+		sty $a2
+		sta $a3		;指定图片的地址
+		jsr GetByte
+		STX $a6		;WORH
+		cpx #$00
+		beq SXCL1	;宽或高为零相当于没有指定图片
+		lda #$01
+		sta $a5		;指定了图片
+SXCL1
+		
+		lda $a4
+		pha
+		and #$07
+		ASL
+		TAX
+		LDA SXCase,X
+		STA $40
+		LDA SXCase+1,X
+		STA $41
+		lda #$c0
+		sta $a0
+		lda #$19
+		sta $a1		;缺省为屏幕滚屏
+		pla
+		and #$40
+		beq SXCL2
+		lda GraphBuffer
+		sta $a0
+		lda GraphBuffer+1
+		sta $a1		;缓冲区滚屏
+SXCL2
+		JMP( $0040)
+SXCase:		.DW SUp
+		.DW SDown
+		.DW SAsl
+		.DW SLsr
+;上滚屏
+SUp:		LDA $a1
+		STA $81
+		LDA $a0
+		STA $80
+		clc
+		adc #$14
+		sta $82
+		lda #$00
+		adc $a1
+		sta $83
+		LDA #$2C
+		STA $84
+		LDA #$06
+		STA $85
+		jsr DMLOOP
+		clc
+		lda $a0
+		adc #$2c
+		sta $80
+		lda $a1
+		adc #$06
+		sta $81		
+		lda $a5
+		bne SUpL1
+		lda #$00
+		ldy #$00
+SUpL2
+		sta ($80),y
+		iny
+		cpy #$14
+		bne SUpL2
+		rts
+SUpL1		
+		ldy #$00
+		LDA ($a2),y
+		and #$7f
+		sta ($80),y
+		INY
+SUpL3
+		lda ($a2),y
+		sta ($80),y
+		iny
+		cpy #$14
+		bne SUpL3
+		LDA $a3
+		STA $81
+		LDA $a2
+		STA $80
+		clc
+		adc #$14
+		sta $82
+		lda #$00
+		adc $a3
+		sta $83
+		
+		LDA #$00
+		STA $84
+		STA $85
+		LDX #$14
+SUpL4
+		CLC
+		LDA $a6
+		ADC $84
+		STA $84
+		LDA $85
+		ADC #$00
+		STA $85
+		DEX
+		BNE SUpL4
+		jmp DMLOOP
+		
+		
+				
+				
+;下滚屏
+SDown:		LDA $a1
+		STA $83
+		LDA $a0
+		STA $82
+		clc
+		adc #$14
+		sta $80
+		lda #$00
+		adc $a1
+		sta $81
+		LDA #$2C
+		STA $84
+		LDA #$06
+		STA $85
+		jsr DMLOOP
+		lda $a5
+		bne SDownL1
+		lda #$00
+		ldy #$00
+SDownL2
+		sta ($a0),y
+		iny
+		cpy #$14
+		bne SDownL2
+		rts
+SDownL1
+		LDA #$00
+		STA $84
+		STA $85
+		LDX #$14
+SDownL4
+		CLC
+		LDA $a6
+		ADC $84
+		STA $84
+		LDA $85
+		ADC #$00
+		STA $85
+		DEX
+		BNE SDownL4
+		sec
+		lda $a2
+		sbc #$14
+		sta $82
+		lda $a3
+		sbc #$00
+		sta $83
+		clc
+		lda $82
+		adc $84
+		sta $80
+		lda $83
+		adc $85
+		sta $81		
+		ldy #$00
+		LDA ($80),y
+		and #$7f
+		sta ($a0),y
+		INY
+SDownL3
+		LDA ($80),y
+		STA ($a0),y
+		iny
+		cpy #$14
+		bne SDownL3
+		LDA $a3
+		STA $81
+		LDA $a2
+		STA $80
+		jmp DMLOOP		
+;左滚屏
+SAsl				
+		LDX #$50
+SAslL1
+		lda $a5
+		bne SAslL4
+		clc
+		bcc SAslL7 
+SAslL4
+		clc
+		ldy $a6
+		dey
+SAslL6
+		lda ($a2),y
+		rol
+		sta ($a2),y
+		dey
+		bpl SAslL6
+		php
+		clc
+		lda $a2
+		adc $a6
+		sta $a2
+		bcc SAslL5
+		inc $a3				
+SAslL5		
+		plp
+SAslL7
+		LDY #$13
+SAslL2:		LDA ($a0),Y
+		ROL
+		STA ($a0),Y
+		DEY
+		BNE SAslL2
+		LDA ($a0),Y
+		ROL
+		AND #$7F
+		STA ($a0),Y
+		CLC
+		LDA $a0
+		ADC #$14
+		STA $a0
+		BCC SAslL3
+		INC $a1
+SAslL3:		DEX
+		BNE SAslL1
+		RTS
+		
+				
+;右滚屏
+SLsr
+		LDA #$50
+		STA $80
+SLsrL1
+		lda $a5
+		bne SLsrL4
+		clc
+		bcc SLsrL7
+SLsrL4
+		
+		LDX $a6
+		ldy #$00
+SLsrL6
+		lda ($a2),y
+		ror
+		sta ($a2),y
+		iny
+		dex
+		bne SLsrL6
+		php
+		clc
+		lda $a2
+		adc $a6
+		sta $a2
+		bcc SLsrL5
+		inc $a3	
+SLsrL5
+		plp
+SLsrL7
+		ldx #$14
+		LDY #$00
+SLsrL2:		LDA ($a0),Y
+		ROR
+		STA ($a0),Y
+		INY
+		dex
+		BNE SLsrL2
+		CLC
+		LDA $a0
+		ADC #$14
+		STA $a0
+		BCC SLsrL3
+		INC $a1
+SLsrL3:		dec $80
+		BNE SLsrL1
+		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;屏幕淡出
+;CALL FADEOUT
+;注意,运行后屏幕内容将会转移到缓冲区
+FadeOut:	LDA GraphBuffer
+		STA $80
+		LDA GraphBuffer+1
+		STA $81
+		LDA #$C0
+		STA $82
+		LDA #$19
+		STA $83
+		LDA #$40
+		STA $84
+		LDA #$06
+		STA $85
+		JSR DMLOOP
+		LDX #$00
+FOUTL3:		TXA
+		ASL
+		TAY
+		LDA FadeData,Y
+		STA $40
+		LDA FadeData+1,Y
+		STA $41
+		TXA
+		PHA
+		LDX #$10
+FOUTL4:		ASL $41
+		ROL $40
+		BCC FOUTL1
+		TXA
+		PHA
+		JSR ClsScr
+		PLA
+		TAX
+		JMP FOUTL2
+FOUTL1:		LDA #$C0
+		STA $80
+		LDA #$19
+		STA $81
+		LDA GraphBuffer
+		STA $82
+		LDA GraphBuffer+1
+		STA $83
+		LDA #$40
+		STA $84
+		LDA #$06
+		STA $85
+		JSR DMLOOP
+FOUTL2:		JSR DELAY
+		DEX
+		BNE FOUTL4
+		PLA
+		TAX
+		INX
+		CPX #$08
+		BNE FOUTL3
+		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;屏幕淡入
+;CALL FADEIN
+;注意,先将要显示的内容发送到图形缓冲区,再调用
+FadeIn:		LDX #$00
+FINL3:		TXA
+		ASL
+		TAY
+		LDA FadeData,Y
+		STA $40
+		LDA FadeData+1,Y
+		STA $41
+		TXA
+		PHA
+		LDX #$10
+FINL4:		ASL $41
+		ROL $40
+		BCS FINL1
+		TXA
+		PHA
+		JSR ClsScr
+		PLA
+		TAX
+		JMP FINL2
+FINL1:		LDA #$C0
+		STA $80
+		LDA #$19
+		STA $81
+		LDA GraphBuffer
+		STA $82
+		LDA GraphBuffer+1
+		STA $83
+		LDA #$40
+		STA $84
+		LDA #$06
+		STA $85
+		JSR DMLOOP
+FINL2:		JSR DELAY
+		DEX
+		BNE FINL4
+		PLA
+		TAX
+		INX
+		CPX #$08
+		BNE FINL3
+		RTS
+FadeData:	.DB $00,$01
+;		.DB $01,$01
+		.DB $08,$41
+;		.DB $11,$11
+		.DB $24,$49
+;		.DB $25,$25
+		.DB $54,$A9
+;		.DB $55,$55
+		.DB $6A,$D5
+;		.DB $5B,$5B
+		.DB $6D,$DB
+;		.DB $77,$77
+		.DB $7D,$EF
+;		.DB $7F,$7F
+		.DB $7F,$FF
+DELAY:		LDA #$7C
+		STA DelayData
+		INC DelayData
+DEL2:		LDA #$5D
+		STA DelayData+1
+DEL1:		DEC DelayData+1
+		BNE DEL1
+		DEC DelayData
+		BNE DEL2
+		RTS
+DelayData
+		.db $00,$00
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;清屏
+;ClsScr
+ClsScr:		LDA #$C0
+		STA $80
+		LDA #$19
+		STA $81
+		LDA #$00
+		TAY
+		LDX #$06
+CSL1:		STA( $80),Y
+		INY
+		BNE CSL1
+		INC $81
+		DEX
+		BNE CSL1
+CSL3:		STA( $80),Y
+		INY
+		CPY #$40
+		BNE CSL3
+		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;数据移动
+;CALL DATAMOVE,WORD DES,WORD SOR,WORD LENGTH
+;将源地址为SOR长度为LENGTH的内存内容移动到目标地址DES
+DataMove:	JSR GetWord
+		LDA $40
+		PHA
+		LDA $41
+		PHA
+		JSR GetWord
+		LDA $40
+		PHA
+		LDA $41
+		PHA
+		JSR GetWord
+		LDA $40
+		STA $84
+		LDA $41
+		STA $85
+		PLA
+		STA $83
+		PLA
+		STA $82
+		PLA
+		STA $81
+		PLA
+		STA $80
+DMLOOP:		LDA $82
+		CMP $80
+		LDA $83
+		SBC $81
+		BCC DML0
+DML4:		LDY #$00
+		LDA $85
+		BEQ DML2
+DML3:		LDA ($82),Y
+		STA ($80),Y
+		INY
+		BNE DML3
+		DEC $85
+		INC $83
+		INC $81
+		JMP DML4
+DML2:		CPY $84
+		BEQ DML5
+		LDA ($82),Y
+		STA ($80),Y
+		INY
+		JMP DML2
+DML5:		RTS
+DML0:		CLC
+		LDA $80
+		ADC $84
+		STA $80
+		LDA $81
+		ADC $85
+		STA $81
+		CLC
+		LDA $82
+		ADC $84
+		STA $82
+		LDA $83
+		ADC $85
+		STA $83
+DML1:		DEC $83
+		DEC $81
+		LDY #$FF
+		LDA $85
+		BEQ DML6
+DML7:		LDA ($82),Y
+		STA ($80),Y
+		DEY
+		CPY #$FF
+		BNE DML7
+		DEC $85
+		JMP DML1
+DML6:		LDA $84
+		EOR #$FF
+		STA $84
+DML9:		CPY $84
+		BEQ DML8
+		LDA ($82),Y
+		STA ($80),Y
+		DEY
+		JMP DML9
+DML8:		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;打开文件夹,不存在则创建
+;CALL OPENDIR,STR DIR
+;打开文件夹DIR
+;使用后检查地址$AF6C(44908)的值,为1成功,否则失败
+OpenDir:	LDA #$01
+		STA $AF6C
+		JSR GetFileName
+		BEQ ODL1
+ODL3:		INT $050D
+		BCC ODL2
+		INT $050B
+		BCC ODL3
+ODL1:		DEC $AF6C
+ODL2:		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;删除文件夹
+;CALL DELDIR,STR DIR
+;删除文件夹DIR
+;使用后检查地址$AF6C(44908)的值,为1成功,否则失败
+DeleteDir:	LDA #$01
+		STA $AF6C
+		JSR GetFileName
+		BEQ DDL1
+		INT $050F
+		BCC DDL2
+DDL1:		DEC $AF6C
+DDL2:		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;删除文件
+;CALL DELFILE,STR FILE
+;删除文件FILE
+;使用后检查地址$AF6C(44908)的值,为1成功,否则失败
+DeleteFile:	LDA #$01
+		STA $AF6C
+		JSR GetFileName
+		BEQ DFL1
+		INT $050E
+		BCC DFL2
+DFL1:		DEC $AF6C
+DFL2:		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;打开文件
+;CALL FOPEN,STR FILE,BYTE MODE[,BYTE ATTR1,BYTE ATTR2]
+;以方式MODE打开文件FILE
+;MODE的意义与汇编中打开文件中断int$0515的参数$08c9相同,例如为112新建,192修改,追加,128只读
+;属性ATTR1,ATTR2意义与汇编打开文件时的参数$08ca,$08cb相同,可以缺省,但以新建方式打开时最好指定属性(例如239,239为RWX,其它属性可参考汇编相关帖子),否则可能会生成无法删除的文件
+;使用后检查地址$AF6C(44908)的值,为1成功,否则失败
+FileOpen:	LDA #$01
+		STA $AF6C
+		JSR GetFileName
+		BEQ FOL1
+		JSR GetByte
+		STX $08C9
+		JSR CheckComma
+		BNE FOL4
+		JSR GetByte
+		STX $08CA
+		JSR GetByte
+		STX $08CB
+FOL4:		INT $0515
+		BCS FOL1
+		RTS
+FOL1:		DEC $AF6C
+		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;读文件
+;CALL FREAD,WORD DES,WORD LENGTH[,WORD FSEEK1[,WORD FSEEK2]]
+;读取当前打开的文件的LENGTH字节到目标地址DES
+;文件指针FSEEK=FSEEK2*65536+FSEEK1,FSEEK2缺省时为0,FSEEK1,FSEEK2均缺省时为当前值
+;使用后检查地址$AF6C(44908)的值,为1成功,否则失败
+FileRead:	LDA #$01
+		STA $AF6C
+		JSR GetWord
+		LDA $40
+		STA $E0
+		LDA $41
+		STA $E1
+		JSR GetWord
+		LDA $40
+		STA $08C6
+		LDA $41
+		STA $08C7
+		JSR CheckComma
+		BNE FRL1
+		JSR GetWord
+		LDA $40
+		STA $08CD
+		LDA $41
+		STA $08CE
+		LDA #$00
+		STA $08CF
+		STA $08D0
+		STA $08D1
+		JSR CheckComma
+		BNE FRL2
+		JSR GetWord
+		LDA $40
+		STA $08CF
+		LDA $41
+		STA $08D0
+FRL2:		INT $0519
+		BCS FRL3
+FRL1:		INT $0516
+		BCC FRL4
+FRL3:		DEC $AF6C
+FRL4:		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;写文件
+;CALL FWRITE,WORD DES,WORD LENGTH[,WORD FSEEK1[,WORD FSEEK2]]
+;将目标地址DES的LENGTH字节写入到当前打开的文件
+;文件指针FSEEK=FSEEK2*65536+FSEEK1,FSEEK2缺省时为0,FSEEK1,FSEEK2均缺省时为当前值
+;使用后检查地址$AF6C(44908)的值,为1成功,否则失败
+FileWrite:	LDA #$01
+		STA $AF6C
+		JSR GetWord
+		LDA $40
+		STA $E0
+		LDA $41
+		STA $E1
+		JSR GetWord
+		LDA $40
+		STA $08C6
+		LDA $41
+		STA $08C7
+		JSR CheckComma
+		BNE FWL1
+		JSR GetWord
+		LDA $40
+		STA $08CD
+		LDA $41
+		STA $08CE
+		LDA #$00
+		STA $08CF
+		STA $08D0
+		STA $08D1
+		JSR CheckComma
+		BNE FWL2
+		JSR GetWord
+		LDA $40
+		STA $08CF
+		LDA $41
+		STA $08D0
+FWL2:		INT $0519
+		BCS FWL3
+FWL1:		INT $0518
+		BCC FWL4
+FWL3:		DEC $AF6C
+FWL4:		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;关闭文件
+;CALL FCLOSE
+FileClose:	INT $0517
+		RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;输出文字到屏幕
+;CALL OUTTXT,STR STRING,BYTE X,BYTE Y,BYTE FONT[,BYTE MODE]
+;将字符串STRING以方式MODE,字体FONT输出到坐标X,Y(不折行)
+;font为0:8*16字体,为1:6*12字体
+;MODE 的意义参考函数WRITEBLK
+OutTxt:		JSR GetString
+		STA $40
+		BEQ OTGSL1
+		LDX #$00
+		LDY #$00
+OTGSL3:		LDA ($44),Y
+		CMP #$1F
+		BEQ OTGSL2
+		STA $B90A,X
+		INX
+		CPX #$1A
+		BEQ OTGSL4
+OTGSL2:		INY
+		CPY $40
+		BNE OTGSL3
+OTGSL4:		LDA #$00
+		STA $B90A,X
+		TXA
+		BNE OTGSL5
+OTGSL1:		RTS
+OTGSL5:		JSR GetByte
+		STX $A6		;x
+		JSR GetByte
+		STX $A7		;y
+		JSR GetByte
+		STX $Ab		;font
+		lda #$00
+		sta $aa		;mode 默认为0(copy写到屏幕)
+		jsr CheckComma
+		bne OTGSL6
+		jsr GetByte
+		stx $aa
+		
+;输出文字到屏幕,文字($A8)( $00结尾),屏幕位置X:$A6,Y: $A7,font:$ab,Mode :$aa(与writeblock的mode意义相同)		
+
+OTGSL6:		
+		lda $ab
+		and #$01
+		sta $ab
+		tax
+		lda FontWidth,x
+		sta $ac
+		asl
+		sta $ad
+		LDA #$0A
+		STA $A8
+		LDA #$B9
+		STA $A9
+		LDY #$00
+OTL4:		LDA ($A8),Y
+		BNE OTL1
+OTL3:		RTS
+OTL1:		STA $92
+		BPL OTL2	;小于128跳转
+		INY
+		LDA ($A8),Y
+		BEQ OTL3
+		STA $93
+		INY
+		JSR OTCH
+		CLC
+		LDA $A6
+		ADC $ad
+		STA $A6
+		JMP OTL4
+OTL2:		JSR OTEN
+		INY
+		CLC
+		LDA $A6
+		ADC $ac
+		STA $A6
+		JMP OTL4
+		
+		
+		
+OTCH:		TYA
+		PHA
+		LDA #$80
+		STA $90
+		LDA #$02
+		STA $91
+		lda $ab
+		bne OTCHL1
+		INT $C701		;取出汉字16*16字模到 $280,入参: $92,$93
+		LDA #$10
+		STA $92
+		LDA #$10
+		STA $93
+		ldx $a6
+		jmp OTCHL2		
+OTCHL1
+		INT $C705		;取出汉字12*12字模到 $280,入参: $92,$93
+		LDA #$08
+		STA $92
+		LDA #$0C
+		STA $93
+		LDX $A6
+		LDY $A7
+		LDA $aa
+		sta $94
+		jsr sWriteBlock		;帖图函数
+		LDA #$08
+		STA $92
+		LDA #$0C
+		STA $93
+		LDA #$8c
+		STA $90
+		LDA #$02
+		STA $91
+		CLC
+		LDA $A6
+		ADC #$08
+		TAX
+OTCHL2
+		LDY $A7
+		LDA $aa
+		sta $94
+		jsr sWriteBlock
+		PLA
+		TAY
+		RTS
+		
+		
+OTEN:		TYA
+		PHA
+		LDA #$80
+		STA $90
+		LDA #$02
+		STA $91
+		LDA $92
+		ldx $ab
+		bne OTENL1
+		INT $C704		;取出英文8*16字模到 $280,入参:A
+		LDA #$08
+		STA $92
+		LDA #$10
+		STA $93
+		bne OTENL2
+OTENL1
+		INT $C706		;取出英文6*12字模到 $280,入参:A
+		LDA #$08
+		STA $92
+		LDA #$0C
+		STA $93
+OTENL2
+		LDX $A6
+		LDY $A7
+		LDA $aa
+		sta $94
+		jsr sWriteBlock
+		PLA
+		TAY
+		RTS
+FontWidth:	.db $08,$06
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;贴图
+;CALL WRITEBLK,WORD DES,byte X,byte Y,byte WIDTH,byte HIGHT[,byte MODE]
+;以方式MODE将图片地址为DES,长宽为WIDTH,HIGHT的图片输出到坐标X,Y
+;MODE 缺省时为0(copy写到屏幕)
+;当MODE的bit6=1时向缓冲区作图,否则直接画在屏幕上
+;bit 0-2:
+;0:Copy
+;1:Not
+;2:Or
+;3:And
+;4:Xor
+
+WriteBlock:	JSR GetWord
+		LDA $40
+		STA $90
+		LDA $41
+		STA $91		;DES
+		JSR GetByte
+		txa
+		pha		;X
+		JSR GetByte
+		txa
+		pha		;Y
+		JSR GetByte
+		STX $92		;Width
+		JSR GetByte
+		STX $93		;Hight
+		lda #$00
+		sta $94
+		jsr CheckComma
+		BNE WBL1
+		jsr GetByte	
+		stx $94		;Mode
+WBL1		pla
+		tay
+		pla
+		tax
+		jmp sWriteBlock
+
