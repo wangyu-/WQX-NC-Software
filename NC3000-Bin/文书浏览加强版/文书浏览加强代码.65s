@@ -1,0 +1,821 @@
+      .ORG $bbe9
+INT   .MACRO   int_p
+      .DB $00
+      .DW int_p
+      .ENDM
+;;;;;;;;;;;;;;;;;;;;;;;;进度显示，调整进度;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+percentdata
+      .DB "文本大小:00000000b  "
+      .DB "当前位置:00000000b  "
+      .DB "调位:QW 细调 AS 粗调",$00,$00
+percent
+       INT $C72A
+       LDX #$00
+percent2
+       LDA percentdata,X
+       STA $02C0,X
+       BEQ percent1
+       INX
+       BNE percent2
+percent1
+       INT $C719
+percent15
+       LDA $5B
+       STA $80
+       LDA $5C
+       STA $81
+       LDA $5D
+       STA $82
+       INT $C736
+       LDX #$00
+percent3
+       LDA $84,X
+       STA $02C9,X
+       INX
+       CPX #$08
+       BNE percent3
+       LDA #$00
+       STA $03C1
+       INT $C717
+       LDA $40
+       STA $80
+       LDA $41
+       STA $81
+       LDA $42
+       STA $82
+       INT $C736
+       LDX #$00
+percent4
+       LDA $84,X
+       STA $02DD,X
+       INX
+       CPX #$08
+       BNE percent4
+       INC $03C1
+       INT $C717
+       LDA $5D
+       BNE percent5
+       LDA $5B
+       STA $88
+       LDA $5C
+       STA $89
+       LDA $40
+       STA $86
+       LDA $41
+       STA $87
+       JMP percent6
+percent5 
+       LDA $5C
+       STA $88
+       LDA $5D
+       STA $89
+       LDA $41
+       STA $86
+       LDA $42
+       STA $87
+percent6
+       JSR percent0
+percent11
+       INT $C006
+       CMP #$77
+       BEQ percent7
+       CMP #$71
+       BEQ percent8
+       CMP #$73
+       BEQ percent9
+       CMP #$61
+       BEQ percent10
+       CMP #$1B
+       BNE percent11
+       RTS
+percent19
+       CLC
+       ADC $41
+       STA $41
+       BCC percent12
+       INC $42
+percent12
+       LDA $42
+       CMP $5D
+       BNE percent13
+       LDA $41
+       CMP $5C
+percent13
+       BCS percent14
+       JMP $BC3D
+percent14
+       LDA $5B
+       STA $40
+       LDA $5C
+       STA $41
+       LDA $5D
+       STA $42
+       JMP percent15
+percent20
+       STA $80
+       LDA $42
+       BEQ percent16
+percent18
+       LDA $41
+       SEC
+       SBC $80
+       STA $41
+       BCS percent17
+       DEC $42
+percent17
+       JMP percent15
+percent16
+       LDA $41
+       CMP $80
+       BCS percent18
+       LDA #$00
+       STA $40
+       STA $41
+       STA $42
+       JMP percent15
+percent7
+       LDA #$08
+       JMP percent19
+percent8
+       LDA #$08
+       JMP percent20
+percent9
+       LDA #$20
+       JMP percent19
+percent10
+       LDA #$20
+       JMP percent20
+percent0
+       LDA #$00
+       STA $83
+       INT $014B
+       RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;字体反显;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;; 
+reflectchartable
+       .DB $80
+       .DW reflectdata
+       .DB $20,$10,$0a,$04
+       .DW datastate
+       .DW reflectjumpaddr
+reflectdata
+       .DB "  字体反显",$00
+       .DB "  正常字体",$00,$00  
+reflectjumpaddr
+       .DW reflectmenu1,menu2
+reflectchar
+       LDA #$00
+       LDX $9928
+       CPX #$2B
+       BNE reflectchar1
+       LDA #$01
+reflectchar1
+       STA $86
+       LDA $0661
+       PHA
+       LDA #$00
+       STA $0661
+       LDX #<reflectchartable
+       LDY #>reflectchartable
+       LDA #$03
+       INT $CA12
+       PLA
+       STA $0661
+       RTS
+reflectmenu1
+       LDA $9928
+       STA $BD8A
+       LDA $9929
+       STA $BD8B
+       LDA #<reflect    
+       STA $9928
+       LDA #>reflect
+       STA $9929
+       RTS 
+reflect
+       JSR $0000   
+       LDA #$02
+       STA $03c9
+       LDA #$01
+       STA $03c3
+       LDA #$00
+       STA $03c4
+       LDA #$a0
+       STA $03c5
+       LDA #$50
+       STA $03c6
+       INT $CA0A
+       RTS                  
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;字体加粗;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;        
+changechartable
+       .DB $80
+       .DW chardata
+       .DB $20,$10,$0a,$04
+       .DW datastate
+       .DW jumpaddr
+datastate
+       .DB $02
+chardata
+       .DB "  加粗字体",$00
+       .DB "  正常字体",$00,00  
+jumpaddr
+       .DW menu1,menu2
+changechar
+       LDA #$00
+       LDX $9928
+       CPX #$2B
+       BNE changechar1
+       LDA #$01
+changechar1
+       STA $86
+       LDA $0661
+       PHA
+       LDA #$00
+       STA $0661
+       LDX #<changechartable
+       LDY #>changechartable
+       LDA #$03
+       INT $CA12
+       PLA
+       STA $0661
+       RTS
+menu1
+       LDA #<change    
+       STA $9928
+       LDA #>change
+       STA $9929
+       RTS
+menu2
+       LDA #$2B
+       STA $9928
+       LDA #$99
+       STA $9929
+       RTS
+change      
+       JSR $992B
+       LDA #$C0
+       STA $80
+       LDA #$19
+       STA $81
+       LDX #$50
+changechar4
+       LDY #$00
+changechar2
+       LDA ($80),Y
+       ROL
+       ORA ($80),Y
+       STA ($80),Y
+       INY
+       CPY #$14
+       BNE changechar2
+       LDA $80
+       CLC
+       ADC #$14
+       STA $80
+       BCC changechar3
+       INC $81
+changechar3
+       DEX
+       BNE changechar4
+       INT $C71A
+       RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;切换目录;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+changedirtable
+       .DB $82
+       .DW dirdata
+       .DB $28,$0b,$08,$06
+       .DW datastate
+       .DW dirjumpaddr
+dirdata
+       .DB "文本文件",$00
+       .DB "我的文档",$00  
+       .DB "文书浏览",$00,00
+dirjumpaddr
+       .DW dirmenu1,dirmenu2,dirmenu3
+somedata
+       .db <dirdata,<dirdata+9,<dirdata+9+9 ;;;;;;需要修改的字节
+changedir
+       LDA $0661
+       PHA
+       LDA #$00
+       STA $0661
+       LDX #<changedirtable
+       LDY #>changedirtable
+       LDA #$03
+       INT $CA12
+       PLA
+       STA $0661
+       RTS
+dirmenu1
+       LDX #$00
+       JMP changedir1
+dirmenu2
+       LDX #$01
+       JMP changedir1  
+dirmenu3
+       LDX #$02
+       JMP changedir1  
+changedir1
+       LDA somedata,x 
+       STA $80
+       LDA #>dirdata
+       STA $81
+       LDY #$00
+changedir3
+       LDA ($80),Y
+       CMP #$00
+       BEQ changedir2
+       STA $4069,Y
+       INY
+       BNE changedir3
+changedir2
+       LDA #$00
+       STA $4069,Y
+       STA $0AA0
+       INT $0523
+       JMP $4010
+       RTS
+;;;;;;;;;;;;;;;;;;查看时间;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+timetable
+       .DB $80
+       .DW timedata
+       .DB $20,$10,$0A,$04
+       .DW datastate
+timedata
+       .DB " 当前时间 ",$00
+       .DB " 00:00:00 ",$00,$00
+checktime
+       LDA $03F7
+       JSR $E006
+       STY $BEC8
+       STA $BEC9
+       LDA $03F8
+       JSR $E006
+       STY $BECB
+       STA $BECC
+       LDA $03F9
+       LSR
+       JSR $E006
+       STY $BECE
+       STA $BECF
+       LDA #$00
+       STA $03F6
+       STA $0401
+       LDA #$00
+       LDX #<timetable
+       LDY #>timetable
+       INT $CA12
+       JSR $E02A              
+       RTS       
+;;;;;;;;;;;;;加载数据$C000-$C9BF到$1000-$19BF;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+load_data
+       INT $0517
+       LDX #$39
+openflie
+       LDA filename-1,x
+       STA $088c,x
+       DEX
+       BNE openflie
+       LDA #$00
+       STA $08cc
+       LDA #$25
+       STA $e0
+       LDA #$06
+       STA $e1
+       INT $0525
+       jmp readflie
+filename
+       .DB "/应用程序/文书浏览.bin",$00,$00
+readflie
+       LDA #$00
+       STA $08d1
+       LDA #$00            
+       STA $08cd
+       STA $08d0
+       LDA #$80
+       STA $08ce
+       LDA #$00
+       STA $08cf
+       INT $0527
+       LDA #$00
+       STA $e0
+       LDA #$10
+       STA $e1
+       LDA #$BF
+       STA $08c6
+       LDA #$09
+       STA $08c7
+       INT $0526
+       INT $0523
+       JSR drawpic
+       JSR $E02A
+       JSR $E02A
+       JMP $B92C
+       RTS
+       .DB $FF,$FF               
+       
+       
+       
+       .ORG $1000
+;;;;;;;;;;;;;;;;;;按键判断;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+       CMP #$2E  ;'.':英语单词反查
+       BEQ loop1
+       CMP #$71  ;'q':查看调节当前进度
+       BEQ loop2
+       CMP #$61  ;'a':屏幕反显
+       BEQ loop3
+       CMP #$7A  ;'z':字体加粗
+       BEQ loop4
+       CMP #$77  ;'w':切换目录
+       BEQ loop5
+       CMP #$73  ;'s':查看当前时间
+       BEQ loop6
+       CMP #$1D  ;'F2':大小字体一键切换
+       BEQ loop7
+       CMP #$1F  ;'F4'手动自动翻行翻页一键切换
+       BEQ loop8
+       CMP #$63  ;'C'屏幕亮度+1
+       BEQ loop9 
+       CMP #$78  ;'X'屏幕亮度-1
+       BEQ loop10 
+       TAX
+       LDY #$0E
+       JMP $43D1
+       RTS
+loop1
+       JMP $BA60
+loop2
+       LDA #<percent
+       STA $3001
+       LDA #>percent
+       sta $3002
+       JMP jump
+loop3
+       LDA #<reflectchar
+       STA $3001
+       LDA #>reflectchar
+       sta $3002
+       JMP jump
+loop4 
+       LDA #<changechar
+       STA $3001
+       LDA #>changechar
+       sta $3002
+       JMP jump
+loop5
+       LDA #<changedir
+       STA $3001
+       LDA #>changedir
+       sta $3002
+       JMP jump
+loop6         
+       LDA #<checktime
+       STA $3001
+       LDA #>checktime
+       sta $3002
+       JMP jump
+loop7
+       JMP changesize
+loop8
+       JMP pagedownlingdown
+loop9
+       JMP screenbrightC
+loop10
+       JMP screenbrightX   
+;;;;;;;;;;;;;;;;;程序跳转判断;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+jump
+       LDA #$20
+       STA $3000
+       lda #$4c
+       STA $3003       
+       LDA #<jump1
+       STA $3004
+       LDA #>jump1
+       sta $3005
+       LDA #$00
+       STA $C7
+       LDA $D4
+       PHA
+       LDA $D5
+       PHA
+       LDA $0392
+       PHA
+       LDA #$00
+       STA $0392
+       LDA #$FF
+       STA $03AF
+       STA $03B0
+       jmp $3000
+jump1
+       PLA
+       STA $0392
+       PLA
+       STA $D5
+       PLA
+       STA $D4
+jump2
+       LDA $40
+       STA $60
+       LDA $41
+       STA $61
+       LDA $42
+       STA $62
+       JSR $508B
+       JSR $6562
+       LDA #$FF
+       STA $03AF
+       STA $03B0
+       JSR $9927
+       RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;手动自动翻行翻页一键切换;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+pagedownlingdown
+       JSR pagedownlingdown5
+       LDX $3006
+       CPX #$00
+       BEQ pagedownlingdown1
+       CPX #$01
+       BEQ pagedownlingdown2
+       CPX #$02
+       BEQ pagedownlingdown3
+       CPX #$03
+       BEQ pagedownlingdown4
+;       LDX #$00
+;       STX $3006
+;       LDA $19FC
+;       ORA #$80
+;       STA $19FC
+;       RTS
+pagedownlingdown1
+       INX
+       STX $3006
+       LDA $19FC
+       ORA #$80
+       STA $19FC
+       JMP $B729
+pagedownlingdown2
+       INX
+       STX $3006
+       LDA #$01
+       STA $B858
+       LDA #$15
+       STA $B861
+       LDA $1A9C
+       ORA #$80
+       STA $1A9C
+       JMP $B739
+pagedownlingdown3
+       INX
+       STX $3006
+       LDA #$04
+       STA $B858
+       LDA #$0E
+       STA $B861
+       LDA $1B3C
+       ORA #$80
+       STA $1B3C
+       JMP $B739
+pagedownlingdown4
+       LDX #$00
+       STX $3006
+       JMP pagedownlingdown1
+pagedownlingdown5
+       LDA $19FC
+       AND #$7F
+       STA $19FC
+       LDA $1A9C
+       AND #$7F
+       STA $1A9C
+       LDA $1B3C
+       AND #$7F
+       STA $1B3C
+       RTS       
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;大小字体一键切换;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+changesize
+       LDA $0392
+       CMP #$01
+       BEQ changesizeloop1
+       LDA #$01
+       STA $0392
+       JMP jump2
+changesizeloop1
+       LDA #$00
+       STA $0392
+       JMP jump2 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;屏幕亮度调节;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+screenbrightC
+       LDA $03E8
+       CMP #$0F
+       BNE screenbrightCloop
+       RTS
+screenbrightCloop
+       TAX
+       INX
+       TXA
+       STA $03E8
+       INT $C004
+       RTS
+screenbrightX
+       LDA $03E8
+       CMP #$00
+       BNE screenbrightXloop
+       RTS
+screenbrightXloop
+       TAX
+       DEX
+       TXA
+       STA $03E8
+       INT $C004
+       RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;相关设置;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+installdata
+       .DB "选择按键:",$00,$00
+installtable
+       .DB $09,$04
+       .DW NO1,HELP,NO2,HELP,NO3,HELP,NO4,HELP
+       .DB "翻行时间",$FF
+       .DB "翻页时间",$FF
+       .DB "改翻行键",$FF
+       .DB "改翻页键",$FF
+NO1
+       LDA #$D0
+       STA $B74B
+       STA $B74C
+       LDA #$11
+       STA $B780
+       STA $B7AC
+       STA $B7B2
+       STA $B7BC
+       STA $B8D3
+       STA $B8DD
+       JSR $B76B
+       RTS
+NO2
+       LDA #$D2
+       STA $B74B
+       LDA #$B3
+       STA $B74C
+       LDA #$2A
+       STA $B780
+       STA $B7AC
+       STA $B7B2
+       STA $B7BC
+       STA $B8D3
+       STA $B8DD       
+       JSR $B76B
+       RTS
+NO3
+       INT $C72A
+       LDX #$00
+installloop1
+       LDA installdata,X
+       STA $02C0,X
+       INX
+       CPX #$09
+       BNE installloop1
+       JSR installloop2
+       STA $02CA
+       JMP installloop3
+       RTS
+installloop2
+       INT $C719
+       INT $C006
+       RTS
+installloop3
+       STA $43E0
+       INT $C719
+       JSR $E02A
+       RTS              
+NO4
+       INT $C72A
+       LDX #$00
+installloop4
+       LDA installdata,X
+       STA $02C0,X
+       INX
+       CPX #$09
+       BNE installloop4
+       JSR installloop5
+       STA $02CA
+       JMP installloop6
+       RTS
+installloop5
+       INT $C719
+       INT $C006
+       RTS
+installloop6
+       STA $43E4
+       INT $C719
+       JSR $E02A
+       RTS              
+HELP
+       .DB "======按键帮助======"
+       .DB "<Q>:查看和调节文本进"
+       .DB "度。                "
+       .DB "<A>:调节字体反显。  "
+       .DB "<Z>:调节加粗字体。  "
+       .DB "<W>:切换目录。      "
+       .DB "<S>:查看当前时间。  "
+       .DB "<X>:屏幕亮度减一。  "
+       .DB "<C>:屏幕亮度加一.   "
+       .DB "<F2>:大,小字体一键切"
+       .DB "换。                "
+       .DB "<F4>:手动自动翻行/翻"
+       .DB "页一键切换，翻行时间"
+       .DB "默认为01秒，翻页时间"
+       .DB "默认为04秒。        "
+       .DB "<L>:锁定屏幕，按任意"
+       .DB "键解锁。            "
+       .DB "<.>:输入英文单词并反"
+       .DB "查。                ",$00,$00
+install
+       LDX #<installtable
+       LDY #>installtable
+       INT $CB02
+       RTS
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;将LOGO刷新到屏幕;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+drawpic
+       LDA #$C0
+       STA $E0
+       LDA #$19
+       STA $E1
+       LDA #<picdata
+       STA $E2
+       LDA #>picdata
+       STA $E3
+       LDX #$08
+drawpicloop4
+       LDY #$00
+drawpicloop1
+       LDA ($E2),Y
+       STA ($E0),Y
+       INY
+       CPY#$C8
+       BNE drawpicloop1
+       LDA $E0
+       CLC
+       ADC #$C8
+       STA $E0
+       BCC drawpicloop2
+       INC $E1
+drawpicloop2
+       LDA $E2
+       CLC
+       ADC #$C8
+       STA $E2
+       BCC drawpicloop3
+       INC $E3
+drawpicloop3
+       DEX
+       BNE drawpicloop4
+       RTS
+       .ORG $2000
+picdata
+       .DB $7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff
+       .DB $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff
+       .DB $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff
+       .DB $ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff
+       .DB $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff
+       .DB $7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$80,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0
+       .DB $0,$0,$0,$0,$0,$0,$0,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7c,$0,$0,$0
+       .DB $0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$1f,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff
+       .DB $ff,$ff,$ff,$ff,$70,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$7,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff
+       .DB $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$60,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$1
+       .DB $7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$40,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0
+       .DB $0,$0,$0,$0,$0,$0,$0,$1,$40,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$1,$40,$0,$0,$0
+       .DB $0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$1,$40,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0
+       .DB $0,$0,$0,$1,$40,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$1,$40,$0,$0,$0,$f,$ff,$fc,$0
+       .DB $0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$1,$40,$0,$0,$0,$1f,$ff,$fe,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$1
+       .DB $40,$0,$0,$0,$10,$0,$e,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$1,$40,$0,$0,$0,$10,$0,$6,$0,$7c,$0,$63,$c3
+       .DB $1c,$18,$c,$60,$0,$0,$0,$1,$40,$0,$0,$0,$10,$0,$6,$0,$7c,$0,$63,$c3,$1c,$18,$cc,$7e,$0,$0,$0,$1,$40,$0,$0,$0
+       .DB $17,$a2,$f6,$0,$0,$0,$60,$0,$0,$d8,$cc,$fe,$0,$0,$0,$1,$40,$0,$0,$0,$11,$14,$46,$f,$ff,$e3,$ff,$80,$7e,$d8,$cc,$d8
+       .DB $0,$0,$0,$1,$40,$0,$0,$0,$11,$8,$46,$f,$ff,$e3,$ff,$83,$7e,$d8,$cd,$9c,$0,$0,$0,$1,$40,$0,$0,$0,$11,$14,$46,$3
+       .DB $1,$80,$61,$83,$34,$d8,$d,$8c,$0,$0,$0,$1,$40,$0,$0,$0,$11,$22,$46,$3,$83,$80,$61,$83,$34,$d8,$0,$0,$0,$0,$0,$1
+       .DB $40,$0,$0,$0,$10,$0,$6,$1,$c7,$7,$ff,$e3,$34,$d8,$ff,$fc,$0,$0,$0,$1,$40,$0,$0,$0,$10,$0,$6,$0,$ee,$7,$ff,$e0
+       .DB $34,$d8,$ff,$fc,$0,$0,$0,$1,$40,$0,$0,$0,$10,$0,$6,$0,$7c,$0,$60,$63,$1c,$d8,$c3,$c,$0,$0,$0,$1,$40,$0,$0,$0
+       .DB $10,$0,$6,$0,$7c,$0,$60,$63,$18,$18,$c3,$c,$0,$0,$0,$1,$40,$0,$0,$0,$11,$ff,$c6,$0,$ee,$0,$60,$63,$36,$18,$7,$80
+       .DB $0,$0,$0,$1,$40,$0,$0,$0,$10,$0,$6,$1,$c7,$0,$60,$63,$36,$18,$f,$c6,$0,$0,$0,$1,$40,$0,$0,$0,$10,$0,$6,$f
+       .DB $83,$e0,$63,$e3,$36,$78,$fc,$fe,$0,$0,$0,$1,$40,$0,$0,$0,$10,$0,$e,$f,$1,$e0,$63,$c3,$36,$78,$f8,$3e,$0,$0,$0,$1
+       .DB $40,$0,$0,$0,$1f,$ff,$fc,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$1,$40,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0
+       .DB $0,$0,$0,$0,$0,$0,$0,$1,$40,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$1,$40,$0,$0,$0
+       .DB $0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$1,$40,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0
+       .DB $0,$0,$0,$1,$40,$0,$0,$0,$f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$fe,$0,$0,$0,$1,$40,$0,$0,$0,$0,$0,$0,$0
+       .DB $0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$1,$40,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$1
+       .DB $40,$0,$0,$0,$0,$0,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$c0,$0,$0,$0,$0,$1,$40,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0
+       .DB $0,$0,$0,$0,$0,$0,$0,$1,$40,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$1,$40,$0,$0,$0
+       .DB $0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$1,$40,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0
+       .DB $0,$0,$0,$1,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$f8,$0,$0,$0,$0,$0,$0
+       .DB $0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$1,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff
+       .DB $7f,$ff,$ff,$ff,$f8,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$f,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff
+       .DB $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$80,$0,$0,$0,$0,$0,$0,$0,$0,$0,$0,$3,$ff,$7f,$ff,$ff,$ff
+       .DB $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$e0,$0,$0,$0,$0,$0,$0
+       .DB $0,$0,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff
+       .DB $ff,$ff,$80,$0,$0,$0,$0,$0,$7,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff
+       .DB $7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$fc,$0,$0,$0,$0,$3f,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff
+       .DB $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$fc,$0,$7f,$ff,$ff,$c0,$0,$0,$3f,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff
+       .DB $ff,$ff,$fb,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$f7,$ff,$7f,$ff,$ff,$f0,$0,$7f,$ff,$ff
+       .DB $ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$c0,$0,$0,$0,$7,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$3f,$ff,$ff
+       .DB $ff,$f9,$ff,$f0,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$fe,$ff,$ff,$ff,$ff,$fe,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff
+       .DB $7f,$ff,$ff,$ff,$fd,$ff,$6c,$62,$22,$3f,$9f,$f3,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$fd,$ff,$2b,$fa,$aa,$bf,$e7,$ef
+       .DB $ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$fd,$ff,$4b,$e2,$aa,$bf,$fb,$ef,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff
+       .DB $fd,$ff,$6b,$fa,$aa,$bf,$fd,$df,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$fe,$ff,$6c,$62,$22,$3f,$fd,$bf,$ff,$ff,$ff,$ff
+       .DB $ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$3f,$ff,$ff,$ff,$ff,$fe,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$c0,$0,$0
+       .DB $0,$0,$0,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$7f,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$60
