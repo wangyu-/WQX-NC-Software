@@ -1,6 +1,8 @@
 # WQX-NC-Software
 
-文曲星 NC1020/2000/2600软件搜集
+### 文曲星 NC1020/2000/2600软件搜集
+
+Bin格式的已经整理完成，收录了能找到的几乎所有Bin。 LAVA和BASIC只收录了一部分，后续还会添加。
 
 ![image_sample](sample.png)
 
