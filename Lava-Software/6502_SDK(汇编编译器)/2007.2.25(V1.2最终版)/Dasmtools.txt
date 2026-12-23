@@ -1,0 +1,1477 @@
+/******************************************************
+软件名: DasmTools  
+版本  : V .12
+作者  : Eastsun
+
+声明  : 可随意使用,修改程序中部分代码.
+        当然,如果你愿意,我很乐意你在你的软件中注明这一点或者将你写的代码发一份给我.
+        但不得用于任何盈利目的,包括参加各种编程比赛.
+*******************************************************/
+#define   FB  512
+#define   HL  24
+#define   AL  2048
+#define   BL  512
+#define   ZL  256
+#define   DL  128
+#define   DTINF  400
+#define   DTERR  600 
+//******************************************************
+#define MB_INF 0x0100
+#define MB_SWT 0x0200
+#define MB_QST 0x0400
+#define MB_WAN 0x0800
+#define MB_ERR 0x1000
+#define MB_BUTD   5         //按钮字符边的空白大小
+#define MB_MAXBUT 3
+#define MB_MAXTXT 4
+#define MB_CHECK  0x01      //候选
+#define MB_DOWN   0x02       //按下
+char asm[][3]={
+      0x49,0x4e,0x54,0x4f,0x52,0x41,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x4f,0x52,0x41,0x41,0x53,0x4c,0x2e,0x44,0x42,
+      0x50,0x48,0x50,0x4f,0x52,0x41,0x41,0x53,0x4c,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x4f,0x52,0x41,0x41,0x53,0x4c,0x2e,0x44,0x42,
+      0x42,0x50,0x4c,0x4f,0x52,0x41,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x4f,0x52,0x41,0x41,0x53,0x4c,0x2e,0x44,0x42,
+      0x43,0x4c,0x43,0x4f,0x52,0x41,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x4f,0x52,0x41,0x41,0x53,0x4c,0x2e,0x44,0x42,
+      0x4a,0x53,0x52,0x41,0x4e,0x44,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x42,0x49,0x54,0x41,0x4e,0x44,0x52,0x4f,0x4c,0x2e,0x44,0x42,
+      0x50,0x4c,0x50,0x41,0x4e,0x44,0x52,0x4f,0x4c,0x2e,0x44,0x42,
+      0x42,0x49,0x54,0x41,0x4e,0x44,0x52,0x4f,0x4c,0x2e,0x44,0x42,
+      0x42,0x4d,0x49,0x41,0x4e,0x44,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x41,0x4e,0x44,0x52,0x4f,0x4c,0x2e,0x44,0x42,
+      0x53,0x45,0x43,0x41,0x4e,0x44,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x41,0x4e,0x44,0x52,0x4f,0x4c,0x2e,0x44,0x42,
+      0x52,0x54,0x49,0x45,0x4f,0x52,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x45,0x4f,0x52,0x4c,0x53,0x52,0x2e,0x44,0x42,
+      0x50,0x48,0x41,0x45,0x4f,0x52,0x4c,0x53,0x52,0x2e,0x44,0x42,
+      0x4a,0x4d,0x50,0x45,0x4f,0x52,0x4c,0x53,0x52,0x2e,0x44,0x42,
+      0x42,0x56,0x43,0x45,0x4f,0x52,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x45,0x4f,0x52,0x4c,0x53,0x52,0x2e,0x44,0x42,
+      0x43,0x4c,0x49,0x45,0x4f,0x52,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x45,0x4f,0x52,0x4c,0x53,0x52,0x2e,0x44,0x42,
+      0x52,0x54,0x53,0x41,0x44,0x43,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x41,0x44,0x43,0x52,0x4f,0x52,0x2e,0x44,0x42,
+      0x50,0x4c,0x41,0x41,0x44,0x43,0x52,0x4f,0x52,0x2e,0x44,0x42,
+      0x4a,0x4d,0x50,0x41,0x44,0x43,0x52,0x4f,0x52,0x2e,0x44,0x42,
+      0x42,0x56,0x53,0x41,0x44,0x43,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x41,0x44,0x43,0x52,0x4f,0x52,0x2e,0x44,0x42,
+      0x53,0x45,0x49,0x41,0x44,0x43,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x41,0x44,0x43,0x52,0x4f,0x52,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x53,0x54,0x41,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x53,0x54,0x59,0x53,0x54,0x41,0x53,0x54,0x58,0x2e,0x44,0x42,
+      0x44,0x45,0x59,0x2e,0x44,0x42,0x54,0x58,0x41,0x2e,0x44,0x42,
+      0x53,0x54,0x59,0x53,0x54,0x41,0x53,0x54,0x58,0x2e,0x44,0x42,
+      0x42,0x43,0x43,0x53,0x54,0x41,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x53,0x54,0x59,0x53,0x54,0x41,0x53,0x54,0x58,0x2e,0x44,0x42,
+      0x54,0x59,0x41,0x53,0x54,0x41,0x54,0x58,0x53,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x53,0x54,0x41,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x4c,0x44,0x59,0x4c,0x44,0x41,0x4c,0x44,0x58,0x2e,0x44,0x42,
+      0x4c,0x44,0x59,0x4c,0x44,0x41,0x4c,0x44,0x58,0x2e,0x44,0x42,
+      0x54,0x41,0x59,0x4c,0x44,0x41,0x54,0x41,0x58,0x2e,0x44,0x42,
+      0x4c,0x44,0x59,0x4c,0x44,0x41,0x4c,0x44,0x58,0x2e,0x44,0x42,
+      0x42,0x43,0x53,0x4c,0x44,0x41,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x4c,0x44,0x59,0x4c,0x44,0x41,0x4c,0x44,0x58,0x2e,0x44,0x42,
+      0x43,0x4c,0x56,0x4c,0x44,0x41,0x54,0x53,0x58,0x2e,0x44,0x42,
+      0x4c,0x44,0x59,0x4c,0x44,0x41,0x4c,0x44,0x58,0x2e,0x44,0x42,
+      0x43,0x50,0x59,0x43,0x4d,0x50,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x43,0x50,0x59,0x43,0x4d,0x50,0x44,0x45,0x43,0x2e,0x44,0x42,
+      0x49,0x4e,0x59,0x43,0x4d,0x50,0x44,0x45,0x58,0x2e,0x44,0x42,
+      0x43,0x50,0x59,0x43,0x4d,0x50,0x44,0x45,0x43,0x2e,0x44,0x42,
+      0x42,0x4e,0x45,0x43,0x4d,0x50,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x43,0x4d,0x50,0x44,0x45,0x43,0x2e,0x44,0x42,
+      0x43,0x4c,0x44,0x43,0x4d,0x50,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x43,0x4d,0x50,0x44,0x45,0x43,0x2e,0x44,0x42,
+      0x43,0x50,0x58,0x53,0x42,0x43,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x43,0x50,0x58,0x53,0x42,0x43,0x49,0x4e,0x43,0x2e,0x44,0x42,
+      0x49,0x4e,0x58,0x53,0x42,0x43,0x4e,0x4f,0x50,0x2e,0x44,0x42,
+      0x43,0x50,0x58,0x53,0x42,0x43,0x49,0x4e,0x43,0x2e,0x44,0x42,
+      0x42,0x45,0x51,0x53,0x42,0x43,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x53,0x42,0x43,0x49,0x4e,0x43,0x2e,0x44,0x42,
+      0x53,0x45,0x44,0x53,0x42,0x43,0x2e,0x44,0x42,0x2e,0x44,0x42,
+      0x2e,0x44,0x42,0x53,0x42,0x43,0x49,0x4e,0x43,0x2e,0x44,0x42
+        };
+int  mod[]={
+      10 ,  5, 13, 13, 13,  2,  2, 13,
+      0  ,  1,  0, 13, 13,  7,  7, 13,
+      12 ,  6, 13, 13, 13,  3,  3, 13,
+      0  ,  9, 13, 13, 13,  8,  8, 13,
+      7  ,  5, 13, 13,  2,  2,  2, 13,
+      0  ,  1,  0, 13,  7,  7,  7, 13,
+      12 ,  6, 13, 13, 13,  3,  3, 13,
+      0  ,  9, 13, 13, 13,  8,  8, 13,
+      0  ,  5, 13, 13, 13,  2,  2, 13,
+      0  ,  1,  0, 13,  7,  7,  7, 13,
+      12 ,  6, 13, 13, 13,  3,  3, 13,
+      0  ,  9, 13, 13, 13,  8,  8, 13,
+      0  ,  5, 13, 13, 13,  2,  2, 13,
+      0  ,  1,  0, 13, 11,  7,  7, 13,
+      12 ,  6, 13, 13, 13,  3,  3, 13,
+      0  ,  9, 13, 13, 13,  8,  8, 13,
+      13 ,  5, 13, 13,  2,  2,  2, 13,
+      0  , 13,  0, 13,  7,  7,  7, 13,//8f
+      12 ,  6, 13, 13,  3,  3,  4, 13,
+      0  ,  9,  0, 13, 13,  8, 13, 13,
+      1  ,  5,  1, 13,  2,  2,  2, 13,
+      0  ,  1,  0, 13,  7,  7,  7, 13,
+      12 ,  6, 13, 13,  3,  3,  4, 13,
+      0  ,  9,  0, 13,  8,  8,  9, 13,//BF
+      1  ,  5, 13, 13,  2,  2,  2, 13,
+      0  ,  1,  0, 13,  7,  7,  7, 13,
+      12 ,  6, 13, 13, 13,  3,  3, 13,
+      0  ,  9, 13, 13, 13,  8,  8, 13,//DF
+      1  ,  5, 13, 13,  2,  2,  2, 13,
+      0  ,  1,  0, 13,  7,  7,  7, 13,
+      12 ,  6, 13, 13, 13,  3,  3, 13,
+      0  ,  9, 13, 13, 13,  8,  8, 13
+      };
+      
+      
+char sam[][12]={"@@@",           //Implied OR Accumulator  0
+                "@@@ #$&&",      //Immediate               1
+                "@@@ $&&",       //Zero Page               2
+                "@@@ $&&,X",     //Zero Page,X             3
+                "@@@ $&&,Y",     //Zero Page,y             4
+                "@@@ ($&&,X)",   //Indirect,X              5
+                "@@@ ($&&),Y",   //Indirect,Y              6
+                "@@@ $&&&&",     //Absolute                7
+                "@@@ $&&&&,X",   //Absolute,X              8
+                "@@@ $&&&&,Y",   //Absolute,Y              9
+                "@@@ $&&&&",     //break                   10
+                "@@@ ($&&&&)",   //Indirect                11
+                "@@@ $&&&&",     //Branch Instructions     12
+                "@@@ $&&"        //Data                    13   
+                };
+char txthead[]={
+                0x00,0x00,0x00,0x00,0x00,0x01,0x00,0x18,
+                0x00,0x00,0x6c,0x00,0x00,0x00,0x00,0x00,
+                0x18,0x00,0x00,0x6c,0x00,0x00,0x00,0x00
+               };
+int position[14]  ={0,6,5,5,5,6,6,5,5,5,5,6,5,5};
+int length[14] ={1,2,2,2,2,2,2,3,3,3,3,3,2,1};
+char assic[]="0123456789ABCDEF";
+char filebuf[FB];          //文件缓冲区
+char adrlist[AL][2];       //地址列表
+char brelist[BL][2];
+char zerlist[ZL];
+char datlist[DL][4];       //数据区
+char datattr[DL];
+long curfile,curaddr,taddr,bufindex,bufsize,filesize,zlnum,blnum,alnum,dlnum,firstlen,alllen;
+char code,mode,tch;
+char dbuf[12];
+
+char _error[]={	// 宽=25,高=30
+	0x0,0x3e,0x0,0x0,0x0,0xff,0x80,0x0,0x3,0xff,0xe0,0x0,0x7,0x80,0xf0,0x0,0xe,0x0,0x38,0x0,0x1c,0x0,0x1c,0x0,0x1c,0x0,0xc,0x0,0x38,0x0,0x6,0x0,
+	0x30,0x0,0x6,0x0,0x70,0x0,0x7,0x0,0x74,0x0,0xf,0x0,0x7c,0x0,0x3f,0x0,0xfe,0x0,0x7f,0x80,0xff,0x0,0xff,0x80,0xff,0x80,0xff,0x80,0xff,0xc1,0xff,0x80,
+	0xff,0x80,0xff,0x80,0xff,0x0,0x7f,0x80,0x7e,0x0,0x3f,0x0,0x7c,0x8,0x3f,0x0,0x7c,0x1c,0x1f,0x0,0x7c,0x3e,0x1f,0x0,0x3e,0x7f,0x3e,0x0,0x3f,0xff,0xfe,0x0,
+	0x1f,0xff,0xfc,0x0,0x1f,0xff,0xf8,0x0,0xe,0xff,0xf8,0x0,0x7,0xff,0xf0,0x0,0x1,0xff,0xe0,0x0,0x0,0xff,0x80,0x0};
+char _sweat[]={// 宽=25,高=30
+	0x0,0x0,0x0,0x0,0x0,0xff,0x0,0x0,0x1,0xf3,0xc0,0x0,0x7,0x0,0x60,0x0,0xc,0x0,0x30,0x0,0x1c,0x3e,0x18,0x0,0x1f,0x3e,0xc,0x0,0x37,0x6,0x24,0x0,
+	0x20,0x0,0x76,0x0,0x60,0x0,0x53,0x0,0x60,0x0,0xdb,0x0,0x60,0x0,0xdb,0x0,0x40,0x0,0xdb,0x0,0x60,0x0,0xfb,0x0,0x60,0x0,0xdb,0x0,0x60,0x0,0xfb,0x0,
+	0x40,0x0,0xf3,0x0,0x60,0x0,0x22,0x0,0x60,0x0,0x6,0x0,0x30,0x0,0x6,0x0,0x30,0x1,0x8c,0x0,0x18,0x3,0x9c,0x0,0xc,0x27,0x38,0x0,0x6,0x3e,0x30,0x0,
+	0x3,0xc0,0x60,0x0,0x1,0xfc,0x60,0x0,0x0,0x3e,0x70,0x0,0x0,0x7,0x30,0x0,0x0,0x1,0xf0,0x0,0x0,0x0,0x20,0x0};
+char _question[]={// 宽=25,高=30
+	0x0,0x7c,0x0,0x0,0x3,0xff,0x80,0x0,0x7,0x1,0xc0,0x0,0x8,0x0,0x20,0x0,0x10,0x0,0x10,0x0,0x30,0x7c,0x8,0x0,0x20,0xde,0xc,0x0,0x40,0xcf,0x6,0x0,
+	0x40,0xef,0x6,0x0,0x80,0xee,0x3,0x0,0x80,0x5c,0x3,0x0,0x80,0x1c,0x3,0x80,0x80,0x18,0x3,0x0,0x80,0x18,0x3,0x0,0x80,0x0,0x3,0x0,0x40,0x38,0x7,0x80,
+	0x40,0x38,0x7,0x0,0x20,0x38,0xf,0x0,0x10,0x10,0x1e,0x0,0x8,0x0,0x3e,0x0,0x6,0x0,0x7c,0x0,0x7,0x83,0xf8,0x0,0x3,0xe3,0xf0,0x0,0x0,0xf3,0xc0,0x0,
+	0x0,0x33,0x0,0x0,0x0,0xb,0x0,0x0,0x0,0x7,0x0,0x0,0x0,0x7,0x0,0x0,0x0,0x3,0x0,0x0,0x0,0x0,0x0,0x0};
+char _information[]={// 宽=25,高=30
+	// 宽=25,高=30
+	0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0x0,0xf7,0x80,0x0,0x1,0x80,0xc0,0x0,0x6,0x18,0x20,0x0,0xc,0x1c,0x18,0x0,0x10,0x3c,0xc,0x0,0x24,0x1c,0xe,0x0,
+	0x20,0x0,0x6,0x0,0x0,0x0,0x3,0x0,0x40,0x7c,0x83,0x0,0x40,0x3c,0x73,0x0,0x40,0x1c,0x3,0x0,0x40,0x1d,0x33,0x0,0x40,0x1c,0x23,0x0,0x20,0x1c,0x13,0x0,
+	0x60,0x1c,0xf7,0x0,0x20,0x1c,0x23,0x0,0x1c,0x7e,0xa6,0x0,0x1f,0x1c,0x4e,0x0,0xf,0x87,0x1c,0x0,0x7,0xd0,0xbc,0x0,0x3,0xf9,0xf0,0x0,0x0,0xf3,0xe0,0x0,
+	0x0,0x3b,0x0,0x0,0x0,0x1f,0x0,0x0,0x0,0xf,0x0,0x0,0x0,0x3,0x0,0x0,0x0,0x3,0x0,0x0,0x0,0x0,0x0,0x0};
+int _ProgressY;
+void DrawFramePro(int y){
+     int k;
+     _ProgressY=y;
+     Box(4,y,156,y+11,1,0);
+     Box(4,y,156,y+10,0,1);
+     Line(6,y+11,156,y+11,1);
+     Line(157,y+1,157,y+11,1);
+     for(k=0;k<10;k++) Box(12+k*14,y+3,21+k*14,y+7,0,1);
+}
+void DrawPro(int n){
+     int k;
+     for(k=0;k<n;k++){ 
+         Box(12+k*14,_ProgressY+3,21+k*14,_ProgressY+7,1,1);
+         Line(13+k*14,_ProgressY+8,22+k*14,_ProgressY+8,1);
+         Line(22+k*14,_ProgressY+4,22+k*14,_ProgressY+7,1);
+     }
+}
+void DrawButton(int x,int y,long str,char type){
+     int x1;
+     x1=x+2*MB_BUTD+strlen(str)*6;
+     Box(x,y,x1+1,y+16,1,0);
+     Box(x,y,x1,y+15,0,1);
+     Line(x+2,y+16,x1,y+16,1);
+     Line(x1+1,y+1,x1+1,y+16,1);
+     TextOut(x+MB_BUTD+1,y+2,str,0x41);
+     if(type==MB_DOWN) Box(x+3,y+2,x1-3,y+13,1,2);
+     if(type==MB_CHECK)Box(x+3,y+2,x1-3,y+13,0,1);
+     Point(x+3,y+2,0);
+     Point(x+3,y+13,0);
+     Point(x1-3,y+2,0);
+     Point(x1-3,y+13,0);
+}
+long MsgBox(int x0,int y0,long caption,long str,long button,int type){
+     int x1,y1,x2,y2,x3,y3;//bmp,text,rd
+     int _corrd[MB_MAXBUT][2],_size[MB_MAXBUT],_asize;  //按钮坐标,按钮宽度
+     int k,t,i,w,r,b,wt,ht1,ht2,ht3,wd,bd;
+     long bmpdata;
+     char _str[MB_MAXTXT][22],_button[MB_MAXBUT][7];
+     wd=8;
+     r=0;
+     w=0;
+     while(1){
+           i=0;
+           while(*str!=0&&*str!='+'){
+                 _str[r][i]=*str;
+                 i++;
+                 str++;
+           }
+           _str[r][i]=0;
+           if(w<i) w=i;
+           r++;
+           if(*str==0) break;
+           str++;
+           
+     }
+     b=0;
+     _asize=0;
+     if(button){
+        while(1){
+           i=0;
+           while(*button!=0&&*button!='+'){
+                 _button[b][i]=*button;
+                 i++;
+                 button++;
+           }
+           _button[b][i]=0;
+           _size[b]=2*MB_BUTD+i*6;
+           _asize=_asize+_size[b];
+           b++;
+           if(*button==0) break;
+           button++;
+        }
+     }
+     if(caption)  ht1=13;
+     else         ht1=0;
+     if(type&0xff00){
+        wt=28;
+        if(type&MB_SWT) bmpdata=_sweat;
+        else if(type&MB_QST) bmpdata=_question;
+        else if(type&MB_INF) bmpdata=_information;
+        else if(type&MB_ERR) bmpdata=_error;
+        if(r==1)        ht2=30;
+        else if(r==2)   ht2=30;
+        else if(r==3)   ht2=40;
+        else            ht2=52;
+     }
+     else{
+        wt=0;
+        if(r==1)        ht2=30;
+        else if(r==2)   ht2=30;
+        else if(r==3)   ht2=40;
+        else            ht2=52;if(r==1)        ht2=30;
+        else if(r==2)   ht2=30;
+        else if(r==3)   ht2=40;
+        else            ht2=52;
+     }
+     
+     x1=x0+wd;
+     y1=y0+ht1+(ht2-25)/3;
+     x2=x1+wt;
+     y2=y0+ht1+(ht2-r*12+2)/2;
+     x3=x0+2*wd+wt+w*6;
+     
+     if(b<=0){
+        ht3=0;
+     }
+     else{
+        ht3=17;
+        bd=(x3-x0-_asize)/(b+1);
+        _corrd[0][0]=x0+bd;
+        _corrd[0][1]=y0+ht1+ht2;
+        for(k=1;k<b;k++){
+            _corrd[k][0]=_corrd[k-1][0]+_size[k-1]+bd;
+            _corrd[k][1]=_corrd[0][1];
+        }
+     }
+     
+     y3=y0+ht1+ht2+ht3;
+     if(caption){
+        Box(x0,y0,x3+1,y3+1,1,0);
+        Box(x0,y0,x3+1,y3+1,0,1);
+        Box(x0,y0,x3+1,y0+13,1,1);
+        TextOut(x0+3,y0+1,caption,0x42);
+        Point(x0,y0,0);
+        Point(x3+1,y0,0);
+        Box(x3-13,y0+1,x3-2,y0+12,0,0);
+        Line(x3-13,y0+12,x3-2,y0+1,0);
+        Line(x3-2,y0+12,x3-13,y0+1,0);
+     }
+     else{
+        Box(x0,y0,x3+3,y3+3,1,0);
+        Box(x0,y0,x3+1,y3+1,0,1);
+        Line(x0+2,y3+2,x3+3,y3+2,1);
+        Line(x0+4,y3+3,x3+3,y3+3,1);
+        Line(x3+2,y0+1,x3+2,y3+1,1);
+        Line(x3+3,y0+2,x3+3,y3+1,1);
+     }
+     if(type&0xff00) WriteBlock(x1,y1,25,30,0x41,bmpdata);
+     for(k=0;k<r;k++) TextOut(x2,y2+k*12,_str[k],0x41);
+     if(b<=0) return 0;
+     for(k=0;k<b;k++) DrawButton(_corrd[k][0],_corrd[k][1],_button[k],0);
+     k=0;
+     t=0;
+     while(1){
+           DrawButton(_corrd[t][0],_corrd[t][1],_button[t],0);
+           DrawButton(_corrd[k][0],_corrd[k][1],_button[k],MB_CHECK);
+           t=k;
+           while(1){
+             r=getchar();
+             if(r==23){ k=(k+b-1)%(b); break;}
+             if(r==22){ k=(k+1)%(b); break;}
+             if(r==0x0d){
+                DrawButton(_corrd[k][0],_corrd[k][1],_button[k],MB_DOWN);
+                Delay(150);
+                return k;
+             }
+             if(r==0x1b) return -1;
+           }
+     }
+ 
+}
+long InputHex(int _x0,int _y0,long _caption0,long _label0,long _hex0){
+//label 输入项的提示，用+隔开
+//输入项，用0xff隔开
+//放弃返回0，否则非0
+     char _label[3][21],_hex[3][4],_buf[3][8];
+     char _board[17],_assic[17];
+     char _ms,_tag;
+     int  _index[3],_id,_k,_num,_t,_i,_w;
+     int  _x1,_y1,_x2,_y2,_x3,_y3,_x4,_y4; //label,hex,rd
+     
+     memset(_buf,0,24);
+     memset(_index,0,6);
+     strcpy(_buf[0],"0x");
+     strcpy(_buf[1],"0x");
+     strcpy(_buf[2],"0x");
+     strcpy(_board,"0bnmghjtyuakcdef");
+     strcpy(_assic,"0123456789ABCDEF");
+     
+     
+     _num=0;
+     _k  =0;
+     _w  =0;
+     while(1){
+           _t=0;
+           while(*(_label0+_k)!=0&&*(_label0+_k)!='+'){
+                 _label[_num][_t]=*(_label0+_k);
+                 _t++;
+                 _k++;
+           }
+           if(_t>_w) _w=_t;
+           _label[_num][_t]=0;
+           _num++;
+           if(*(_label0+_k)==0) break;
+           _k++;
+     }
+     _k=0;
+     for(_i=0;_i<_num;_i++){
+         _t=0;
+         while(*(_hex0+_k)!=0xff){
+               _hex[_i][_t]=*(_hex0+_k);
+               _buf[_i][_t+2]=_assic[*(_hex0+_k)];
+               _t++;
+               _k++;
+         }
+         _index[_i]=_t;
+         _k++;
+     }
+     
+     _x1=_x0+10;
+     _x2=_x1+_w*6+4;
+     _x3=_x2+46;
+     _x4=(_x0+_x3)/2-25;
+     
+     if(_caption0){ _y1=_y0+18; _t=3;}
+     else        { _y1=_y0+4;  _t=1;}
+   
+     _y2=_y1;
+     _y4=_y1+_num*14;
+     _y3=_y4+17;
+     
+     Box(_x0-1,_y0-1,_x3+_t,_y3+_t,1,0);
+     Box(_x0,_y0,_x3,_y3,0,1);
+     
+     if(_caption0){
+        Box(_x0,_y0,_x3,_y0+13,1,1);
+        Point(_x0,_y0,0);
+        Point(_x3,_y0,0);
+        TextOut(_x0+4,_y0+1,_caption0,0x42);
+        Box(_x3-14,_y0+1,_x3-3,_y0+12,0,0);
+        Line(_x3-14,_y0+1,_x3-3,_y0+12,0);
+        Line(_x3-14,_y0+12,_x3-3,_y0+1,0);
+     }
+     else{
+        Line(_x0+2,_y3+1,_x3,_y3+1,1);
+        Line(_x0+4,_y3+2,_x3,_y3+2,1);
+        Line(_x3+1,_y0+1,_x3+1,_y3+2,1);
+        Line(_x3+2,_y0+2,_x3+2,_y3+2,1);
+     }
+     for(_i=0;_i<_num;_i++) TextOut(_x1,_y1+_i*14,_label[_i],0x41);
+     Box(_x4,_y4,_x4+49,_y4+15,0,1);
+     TextOut(_x4+13,_y4+2,"确定",0x41);
+     Box(_x4+3,_y4+2,_x4+46,_y4+13,0,1);
+     Point(_x4+3,_y4+2,0);
+     Point(_x4+3,_y4+13,0);
+     Point(_x4+46,_y4+2,0);
+     Point(_x4+46,_y4+13,0);
+     
+     _id=0;
+     Box(_x2+_index[_id]*6+12,_y2+_id*14,_x2+_index[_id]*6+17,_y2+_id*14+11,1,2);
+     _ms=Getms();
+     while(1){
+           for(_i=0;_i<_num;_i++) TextOut(_x2,_y2+_i*14,_buf[_i],0x41);
+           if(((Getms()-_ms)&0xff)>=100){
+              if(_id==_num){
+                            Box(_x4+3,_y4+2,_x4+46,_y4+13,0,2);
+                            Point(_x4+3,_y4+2,0);
+                            Point(_x4+3,_y4+13,0);
+                            Point(_x4+46,_y4+2,0);
+                            Point(_x4+46,_y4+13,0);
+              }
+              else
+                            Box(_x2+_index[_id]*6+12,_y2+_id*14,_x2+_index[_id]*6+17,_y2+_id*14+11,1,2);
+
+              _ms=Getms();
+           }
+           _k=Inkey();
+           if(_k==20||_k==21||(_k==0x0d&&_num!=_id&&_id!=_num-1)){
+              if(_id!=_num)
+                 Box(_x2+_index[_id]*6+12,_y2+_id*14,_x2+_index[_id]*6+17,_y2+_id*14+11,1,0);
+              else{
+                            Box(_x4+3,_y4+2,_x4+46,_y4+13,0,1);
+                            Point(_x4+3,_y4+2,0);
+                            Point(_x4+3,_y4+13,0);
+                            Point(_x4+46,_y4+2,0);
+                            Point(_x4+46,_y4+13,0);
+              }
+              if(_k==20)  _id=(_id+_num)%(_num+1);
+              else        _id=(_id+1)%(_num+1);
+              if(_id!=_num)
+                            Box(_x2+_index[_id]*6+12,_y2+_id*14,_x2+_index[_id]*6+17,_y2+_id*14+11,1,2);
+
+              else{
+                            Box(_x4+3,_y4+2,_x4+46,_y4+13,0,2);
+                            Point(_x4+3,_y4+2,0);
+                            Point(_x4+3,_y4+13,0);
+                            Point(_x4+46,_y4+2,0);
+                            Point(_x4+46,_y4+13,0);
+              }
+              _ms=Getms();
+              continue;
+                           
+           }//if
+           if(_k==0x1b){ _tag=0; break;}
+           if(_k==0x0d){
+              if(_id==_num-1) Box(_x2+_index[_id]*6+12,_y2+_id*14,_x2+_index[_id]*6+17,_y2+_id*14+11,1,0);
+              Box(_x4+3,_y4+2,_x4+46,_y4+13,0,1);
+              Point(_x4+3,_y4+2,0);
+              Point(_x4+3,_y4+13,0);
+              Point(_x4+46,_y4+2,0);
+              Point(_x4+46,_y4+13,0);
+              Box(_x4+4,_y4+3,_x4+45,_y4+12,1,2);
+              _tag=1; 
+              break; 
+           }//if
+           if(_id==_num) continue;
+           if(_k==23){
+              if(_index[_id]>0){
+                 Box(_x2+_index[_id]*6+12,_y2+_id*14,_x2+_index[_id]*6+17,_y2+_id*14+11,1,0);
+                 _index[_id]--;
+                 _buf[_id][_index[_id]+2]=0;
+                 Box(_x2+_index[_id]*6+12,_y2+_id*14,_x2+_index[_id]*6+17,_y2+_id*14+11,1,1);
+                 _ms=Getms();
+              }
+              continue;
+           } //   
+           for(_t=0;_board[_t]!=_k&&_board[_t]!=0;_t++);
+           if(_t>=16||_index[_id]>=4) continue;
+           _hex[_id][_index[_id]]=_t;
+           _buf[_id][_index[_id]+2]=_assic[_t];
+           _index[_id]++;
+     }
+inputhexend:
+     _k=0;
+     for(_t=0;_t<_num;_t++){
+         for(_i=0;_buf[_t][_i+2]!=0;_i++){
+             *(_hex0+_k)=_hex[_t][_i];
+             _k++;
+         }
+         *(_hex0+_k)=0xff;
+         _k++;
+     }
+     if(_tag) Delay(150);
+     return _tag;    
+}
+
+void Byte2Assic(char ch,long str)
+{
+    *(str)  =assic[ch>>4];
+    *(str+1)=assic[ch&0x0f];
+}
+void DelayDataList(int id){
+     if(id<dlnum&&dlnum>0){
+        memmove(datlist[id],datlist[id+1],4*(dlnum-id));
+        memmove(&datattr[id],&datattr[id+1],dlnum-id);
+        dlnum--;
+     }
+}
+long _InsertDL(long type,long addrs,long addre){
+         int k;
+         for(k=0;k<dlnum&&((datlist[k][2]<<8)|datlist[k][3])<addrs; k++);
+         if(k==dlnum){
+            datlist[dlnum][0]=(addrs>>8);
+            datlist[dlnum][1]=addrs&0xff;
+            datlist[dlnum][2]=(addre>>8);
+            datlist[dlnum][3]=addre&0xff;
+            datattr[dlnum]=type;
+            dlnum++;
+            return 1;
+         }
+         else if(((datlist[k][0]<<8)|datlist[k][1])>addre){
+            if(dlnum>=DL){ MsgBox(12,16,"错误","数据块列表已满!","确定",MB_SWT); return 0;}
+            else{
+               memmove(datlist[k+1],datlist[k],4*(dlnum-k));
+               memmove(&datattr[k+1],&datattr[k],dlnum-k);
+               datlist[k][0]=(addrs>>8)&0xff;
+               datlist[k][1]=addrs&0xff;
+               datlist[k][2]=(addre>>8)&0xff;
+               datlist[k][3]=addre&0xff;
+               datattr[k]=type;
+               dlnum++;
+               return 1;
+            }
+         }
+         else{
+            if(((datlist[k][0]<<8)|datlist[k][1])<addrs) addrs=((datlist[k][0]<<8)|datlist[k][1]);
+            if(((datlist[k][2]<<8)|datlist[k][3])>addre) addre=((datlist[k][2]<<8)|datlist[k][3]);
+            DelayDataList(k);
+            return _InsertDL(type,addrs,addre);
+            
+        }
+}       
+long InsertDataList(){
+     long type,addr1,addr2;
+     int  k;
+     char val[18];
+     memset(val,0xff,18);
+     if(InputHex(20,1,"数据块设置","数据类型:+起始地址:+结束地址:",val)){
+        type =0;
+        addr1=0;
+        addr2=0;
+        k=0;
+        while(val[k]!=0xff)     type=(type<<4)+val[k++];
+        k++;
+        while(val[k]!=0xff)     addr1=(addr1<<4)+val[k++];
+        k++;
+        while(val[k]!=0xff)     addr2=(addr2<<4)+val[k++];
+        
+        if(addr1>addr2||type<=0||type>3){
+           MsgBox(28,20,0,"输入错误!",0,MB_SWT);
+           Delay(DTERR);
+           return 0;
+        }
+        if(!_InsertDL(type-1,addr1,addr2)) return 0;
+        MsgBox(16,16,"提示信息","数据块插入成功!",0,MB_INF);
+        Delay(DTINF);
+        return 1;
+     }
+     else{
+        MsgBox(28,20,"提示信息","放弃操作!",0,MB_INF);
+        Delay(DTINF);
+        return 0;
+     }
+}     
+long SaveDataInf(){//保存列表信息为dat文件
+     char fp;
+     if(!ChDir("/LavaData")){
+         MakeDir("/LavaData");      
+         ChDir("/LavaData");
+     }
+     if((fp=fopen("address.lst","r"))!=NULL){
+         fclose(fp);
+         DeleteFile("address.lst");
+     }
+     if((fp=fopen("address.lst","w"))==NULL) return 0;
+     fwrite(&dlnum,1,4,fp);
+     fwrite(datlist,1,4*DL,fp);
+     fwrite(datattr,1,DL,fp);
+     fclose(fp);
+     return fp;
+}   
+long LoadDataInf(){
+     char fp;
+     if(!ChDir("/LavaData")){
+         MakeDir("/LavaData");      
+         ChDir("/LavaData");
+     }
+     if((fp=fopen("address.lst","r"))==NULL)      return 0;
+     fread(&dlnum,1,4,fp);
+     fread(datlist,1,4*DL,fp);
+     fread(datattr,1,DL,fp);
+     fclose(fp);
+     return fp;
+}            
+long ShowDataList(){
+     int row,p,k;
+     long t;
+     char key;
+     row    =0;
+     p      =0;
+     while(1){
+           if(dlnum<=0){
+              ClearScreen();
+              Refresh();
+              MsgBox(16,12,"提示信息","数据块列表为空!",0,MB_INF);
+              Delay(DTERR);
+              return  0;
+           }
+           SetScreen(1);
+           t=_TEXT+26;
+           strcpy(_TEXT,"☆★☆★数据块列表★☆★☆");
+           for(k=0;k<10&&k+row<dlnum;k++){
+               t=_TEXT+29+13*(k&0x01)+26*(k>>1);
+               *(t-2)=0xa2;
+               *(t-1)=0xd9+datattr[row+k];
+               Byte2Assic(datlist[row+k][0],t);
+               Byte2Assic(datlist[row+k][1],t+2);
+               *(t+4)='-';
+               Byte2Assic(datlist[row+k][2],t+5);
+               Byte2Assic(datlist[row+k][3],t+7);
+           }
+           k--;
+           UpdateLCD(0);
+           while(1){
+                Box(19+(p&0x01)*78,(p>>1)*13+13,73+(p&0x01)*78,(p>>1)*13+26,1,2);
+                key=getchar();
+                Box(19+(p&0x01)*78,(p>>1)*13+13,73+(p&0x01)*78,(p>>1)*13+26,1,2);
+                if(key==29){//f2
+                        DelayDataList(row+p);
+                        row=0;
+                        p=0;
+                        break;
+                }
+                else if(key==28){//f1
+                        if(InsertDataList()){
+                           row=0;
+                           p=0;
+                        }
+                        break;
+                }
+                else if(key==31){
+                        datattr[row+p]=(datattr[row+p]+1)%3;
+                        break;
+                }
+                else if(key==0x1b) return 0;
+                else if(key==20){
+                        if(p>=2) p=p-2;
+                        else if(row>0){ row=row-2; break;}
+                }
+                else if(key==21){
+                        if(k-p>=2) p=p+2;
+                        else if(row+10<dlnum){
+                             row=row+2;
+                             if(row+p>=dlnum) p--;
+                             break;
+                        }
+                                          
+                }//21 
+                else if(key==23){
+                        if(p>0)           p--;
+                        else if(row>0){ row=row-2; p++; break;}
+                }//23
+                else if(key==22){
+                        if(p<k)         p++;
+                        else if(row+10<dlnum){
+                                row=row+2;
+                                p--;
+                                break;
+                        }
+                }//22
+                else if(key==19){
+                          if(row>=10) row=row-10;
+                          else        row=0;
+                          break;
+                }//pageup
+                else if(key==14){
+                          if(row+10<dlnum){
+                             row=row+10;
+                             if(row+p>=dlnum){
+                                p=dlnum-row-1;
+                             }
+                             break;
+                          }
+                } 
+                else if(key=='s'){
+                   if(!MsgBox(2,8,0,"保存当前数据列表？+ 将覆盖以前存档!","确定+取消",MB_QST)){
+                      if(!SaveDataInf()) MsgBox(16,10,"Message","存档保存失败！",0,MB_SWT);
+                      else               MsgBox(16,10,"Message","存档保存成功！",0,MB_INF); 
+                      Delay(DTERR);
+                   }
+                   break;
+                }
+                else if(key=='l'){
+                   if(!MsgBox(2,8,0,"读取以前数据存档？+ 将覆盖当前列表!","确定+取消",MB_QST)){
+                      if(!LoadDataInf()) MsgBox(16,10,"Message","存档读取失败！",0,MB_SWT);
+                      else{
+                                         MsgBox(16,10,"Message","存档读取成功！",0,MB_INF); 
+                                         row=0;
+                                         p=0;
+                      }
+                      Delay(DTERR);
+                   }
+                   break;
+               }
+                
+           }//w
+     }//w2    
+               
+           
+}
+void Word2Assic(long w,long str)
+{
+    *(str+3)=assic[w&0x0f];
+    w=w>>4;
+    *(str+2)=assic[w&0x0f];
+    w=w>>4;
+    *(str+1)=assic[w&0x0f];
+    *(str  )=assic[w>>4];
+}
+int DasmByte(){
+    code=filebuf[bufindex];
+    mode=mod[code];
+    memset(dbuf,0,12);
+    strcpy(dbuf,sam[mode]);
+    memcpy(dbuf,asm[code],3);
+    if(mode<7){
+       if(mode)
+           Byte2Assic(filebuf[bufindex+1],dbuf+position[mode]);
+    }
+    else{
+       if(mode==12){
+           tch=filebuf[bufindex+1];
+           if(tch&0x80)  taddr=curaddr+tch-254;
+           else          taddr=curaddr+tch+2;
+           Word2Assic(taddr,dbuf+position[mode]);
+       }
+       else if(mode==13){   
+           Byte2Assic(code,dbuf+position[mode]);
+       }           
+       else{
+           Byte2Assic(filebuf[bufindex+2],dbuf+position[mode]);
+           Byte2Assic(filebuf[bufindex+1],dbuf+position[mode]+2);
+       }
+    }
+    return mode;
+}
+void SetTextbuf(){//...
+    int k,len;
+    long textaddr;
+    
+    textaddr=_TEXT;
+    
+    Word2Assic(curaddr,textaddr);
+    *(textaddr+4)='-';
+    len=length[DasmByte()];
+    firstlen=len;
+    
+    curaddr=curaddr+len;
+    alllen=len;
+    Byte2Assic(filebuf[bufindex++],textaddr+6);
+    if(--len){
+       Byte2Assic(filebuf[bufindex++],textaddr+9);
+       if(--len) Byte2Assic(filebuf[bufindex++],textaddr+12);
+    }
+    strcpy(textaddr+15,dbuf);
+    textaddr=textaddr+26;
+    for(k=1;k<6;k++){
+       Word2Assic(curaddr,textaddr);
+       *(textaddr+4)='-';
+       len=length[DasmByte()];
+       curaddr=curaddr+len;
+       alllen=alllen+len;
+       Byte2Assic(filebuf[bufindex++],textaddr+6);
+       if(--len){
+          Byte2Assic(filebuf[bufindex++],textaddr+9);
+          if(--len) Byte2Assic(filebuf[bufindex++],textaddr+12);
+       }
+       memcpy(textaddr+15,dbuf,11);
+       textaddr=textaddr+26;
+    }
+}
+int SelectFile(long buf,int depth){
+    int t;
+    while(1){
+      for(t=0;t<=depth;t++) ChDir(buf+16*t);
+      if(!FileList(buf+16*(depth+1))||strcmp("..",buf+16*(depth+1))==0){
+         if(depth>0) depth--;
+         else return 0xffff;
+      }
+      else if(ChDir(buf+16*(depth+1))) depth++;
+      else return depth;
+   }
+}
+int OpenFile(long buf,int depth,long type){
+    int t;
+    for(t=0;t<=depth;t++) if(!ChDir(buf+16*t)) return 0;
+    return fopen(buf+16*t,type);
+} 
+long GetAddr(){
+    int k;
+    char value[6];
+    long addr;
+    memset(value,0xff,6);
+    if(!InputHex(22,12,"跳转地址","Address:",value)) return -1;
+    addr=0;
+    for(k=0;value[k]!=0xff;k++)       addr=(addr<<4)+value[k];
+    return addr;
+}
+long InsertAdrList(long addr){
+     int k;
+     if(alnum>=AL){
+        MsgBox(16,16,0,"地址列表溢出!","确定",MB_ERR);
+        return 0;
+     }
+     for(k=alnum-1;k>=0;k--) if(addr>=((adrlist[k][0]<<8)|adrlist[k][1])) break;
+     if(k<0){    
+        memmove(adrlist[1],adrlist[0],2*alnum);
+        adrlist[0][0]=(addr>>8);
+        adrlist[0][1]=(addr&0xff);
+        alnum++;
+     }
+     else if(addr>((adrlist[k][0]<<8)|adrlist[k][1])){
+        memmove(adrlist[k+2],adrlist[k+1],2*(alnum-k-1));
+        adrlist[k+1][0]=(addr>>8);
+        adrlist[k+1][1]=(addr&0xff);
+        alnum++;
+     }
+     return 1;
+}
+long InsertBreList(long addr){
+     int k;
+     if(blnum>=BL){
+        MsgBox(16,16,0,"中断列表溢出!","确定",MB_ERR);
+        return 0;
+     }
+     for(k=blnum-1;k>=0;k--) if(addr>=((brelist[k][0]<<8)|brelist[k][1])) break;
+     if(k<0){    
+        memmove(brelist[1],brelist[0],2*blnum);
+        brelist[0][0]=(addr>>8);
+        brelist[0][1]=(addr&0xff);
+        blnum++;
+     }
+     else if(addr>((brelist[k][0]<<8)|brelist[k][1])){
+        memmove(brelist[k+2],brelist[k+1],2*(blnum-k-1));
+        brelist[k+1][0]=(addr>>8);
+        brelist[k+1][1]=(addr&0xff);
+        blnum++;
+     }
+     return 1;
+}
+long InsertZerList(char zaddr){
+     int k;
+     if(zlnum>=ZL){
+        MsgBox(16,16,0,"零页列表溢出!","确定",MB_ERR);
+        return 0;
+     }
+     for(k=zlnum-1;k>=0;k--) if(zaddr>=zerlist[k]) break;
+     if(k<0){
+        memmove(&zerlist[1],&zerlist[0],zlnum);
+        zerlist[0]=zaddr;
+        zlnum++;
+     }
+     else if(zaddr>zerlist[k]){
+        memmove(&zerlist[k+2],&zerlist[k+1],zlnum-k-1);
+        zerlist[k+1]=zaddr;
+        zlnum++;
+     }
+     return 1;
+}
+long InitAddrList(char fp,long fs,long fe,long as){
+     char tag,step,n;
+     long len,pro,cpro;
+     len=fe-fs+2;
+     pro=len/10;
+     if(len%10) pro++;
+     curaddr=as;
+     curfile=fs;
+     bufsize=0;
+     bufindex=0;
+     alnum=0;
+     zlnum=0;
+     blnum=0;
+     tag=1;
+     cpro=pro;
+     n=1;
+     DrawFramePro(52);
+     fseek(fp,fs,SEEK_SET);
+     while(1){
+           if(tag){
+              if(len<=0) break;
+              len=len+bufsize-bufindex;
+              fseek(fp,bufindex-bufsize,SEEK_CUR);
+              if(len>=FB){
+                 bufsize=FB;
+                 len=len-FB;
+              }
+              else{
+                 bufsize=len;
+                 len=0;
+              }
+              fread(filebuf,1,bufsize,fp);
+              bufindex=0;
+              tag=0;
+           }
+           code=filebuf[bufindex];
+           mode=mod[code];
+           if(!code){
+              if(!InsertBreList(filebuf[bufindex+1]|(filebuf[bufindex+2]<<8))) return 0;
+           }
+           else if(mode>=2&&mode<=6){
+              if(!InsertZerList(filebuf[bufindex+1])) return 0;
+           }
+           else if(mode>=7&&mode<=11){                    
+              if(!InsertAdrList(filebuf[bufindex+1]|(filebuf[bufindex+2]<<8))) return 0;
+           } 
+           else if(mode==12){
+                   if(filebuf[bufindex+1]&0x80){
+                      if(!InsertAdrList(curaddr+filebuf[bufindex+1]-254)) return 0;
+                   }
+                   else{                        
+                     if(!InsertAdrList(curaddr+filebuf[bufindex+1]+2)) return 0;
+                  }
+           }
+           step=length[mode];
+           curaddr=curaddr+step;
+           bufindex=bufindex+step;
+           cpro=cpro-step;
+           if(cpro<=0){
+              cpro=cpro+pro;
+              DrawPro(n++);
+           }     
+           if(bufindex+2>=bufsize) tag=1;
+     }
+     DrawPro(10);
+     fclose(code);
+     return 1;
+  
+}
+void SetLabel(long addr,char fp){
+     char buf[6];
+     Word2Assic(addr,buf);
+     putc('a',fp);
+     fwrite(buf,1,4,fp);
+     putc(0x0d,fp);
+     putc(0x0a,fp);
+}
+void ChangeSam(int type){
+     char c1,c2,c3;
+     if(type){
+        c1='z';
+        c2='a';
+        c3='i';
+     }
+     else{
+        c1='$';
+        c2='$';
+        c3='$';
+     }
+     sam[2][4]=c1;
+     sam[3][4]=c1;
+     sam[4][4]=c1;
+     sam[5][5]=c1;
+     sam[6][5]=c1;
+     sam[7][4]=c2;
+     sam[8][4]=c2;
+     sam[9][4]=c2;
+     sam[10][4]=c3;
+     sam[11][5]=c2;
+     sam[12][4]=c2;
+}
+long DasmFileSim(char ofp,long fs,long fe,long as,char dfp){
+     char tag,step;
+     int ai,di,k,m,n;
+     long len,ta,tb,l,p;
+     char buf[20];
+     len=fe-fs+2;
+     l=len;
+     p=len/10;
+     if(len%10) p++;
+     curaddr=as;
+     curfile=fs;
+     bufsize=0;
+     bufindex=0;
+     
+     ChangeSam(1);
+     tag=1;
+     fseek(ofp,fs,SEEK_SET);
+     ai=0;
+     di=0;
+     DrawFramePro(67);
+     while(1){
+           if(tag){
+              if(len<=0) break;
+              len=len+bufsize-bufindex;
+              fseek(ofp,bufindex-bufsize,SEEK_CUR);
+              if(len>=FB){
+                 bufsize=FB;
+                 len=len-FB;
+              }
+              else{
+                 bufsize=len;
+                 len=0;
+              }
+              fread(filebuf,1,bufsize,ofp);
+              bufindex=0;
+              tag=0;
+           }
+           while(ai<alnum&&((adrlist[ai][0]<<8)|adrlist[ai][1])<curaddr) ai++;
+           while(di<dlnum&&((datlist[di][2]<<8)|datlist[di][3])<curaddr) di++;
+           
+           if(((datlist[di][2]<<8)|datlist[di][3])>=curaddr&&((datlist[di][0]<<8)|datlist[di][1])<=curaddr){//data
+              if(!InsertAdrList(curaddr)){ChangeSam(0); return 0;}
+              SetLabel(curaddr,dfp);
+              ta=(datlist[di][2]<<8)|datlist[di][3];
+              if(datattr[di]==0||(datattr[di]==2&&((ta-curaddr)&0x1)==0)){//db..
+                 k=0;
+                 fwrite("  .DB ",1,6,dfp);
+                 while(1){
+                    putc('$',dfp);
+                    Byte2Assic(filebuf[bufindex],buf);
+                    fwrite(buf,1,2,dfp);
+                    
+                    bufindex++;
+                    curaddr++;
+                    
+                    if(curaddr>ta) break;
+                    if(bufindex>=bufsize){
+                       if(len<=0){
+                          fclose(dfp);
+                          ChangeSam(0);
+                          return 1;
+                       }
+                       else{
+                          len=len+bufsize-bufindex;
+                          fseek(ofp,bufindex-bufsize,SEEK_CUR);
+                          if(len>=FB){
+                             bufsize=FB;
+                             len=len-FB;
+                          }
+                          else{
+                             bufsize=len;
+                             len=0;
+                          }
+                          fread(filebuf,1,bufsize,ofp);
+                          bufindex=0;
+                          DrawPro((l-len)/p);
+                       }
+                    }
+                    k=(k+1)&0x07;
+                    if(!k){
+                       putc(0x0d,dfp);
+                       putc(0x0a,dfp);
+                       fwrite("  .DB ",1,6,dfp);
+                    }
+                    else putc(',',dfp);
+                 }//while(1)
+            }//add if db..
+            else if(datattr[di]==1){
+              fwrite("  .DB ",1,6,dfp);
+              putc('"',dfp);
+              while(filebuf[bufindex]!=0){
+                    putc(filebuf[bufindex],dfp);
+                    bufindex++;
+                    curaddr++;
+                    
+                    if(curaddr>ta) break;
+                    if(bufindex>=bufsize){
+                       if(len<=0){
+                          putc('"',dfp);
+                          fclose(dfp);
+                          ChangeSam(0);
+                          return 1;
+                       }
+                       else{
+                          len=len+bufsize-bufindex;
+                          fseek(ofp,bufindex-bufsize,SEEK_CUR);
+                          if(len>=FB){
+                             bufsize=FB;
+                             len=len-FB;
+                          }
+                          else{
+                             bufsize=len;
+                             len=0;
+                          }
+                          fread(filebuf,1,bufsize,ofp);
+                          bufindex=0;
+                          DrawPro((l-len)/p);
+                       }
+                    }
+              }//w
+              putc('"',dfp);
+              while(curaddr<=ta){
+                    putc(',',dfp);
+                    putc('$',dfp);
+                    Byte2Assic(filebuf[bufindex],buf);
+                    fwrite(buf,1,2,dfp);
+                    bufindex++;
+                    curaddr++;
+                    
+                    if(bufindex>=bufsize){
+                       if(len<=0){
+                          fclose(dfp);
+                          ChangeSam(0);
+                          return 1;
+                       }
+                       else{
+                          len=len+bufsize-bufindex;
+                          fseek(ofp,bufindex-bufsize,SEEK_CUR);
+                          if(len>=FB){
+                             bufsize=FB;
+                             len=len-FB;
+                          }
+                          else{
+                             bufsize=len;
+                             len=0;
+                          }
+                          fread(filebuf,1,bufsize,ofp);
+                          bufindex=0;
+                          DrawPro((l-len)/p);
+                       }
+                    }
+              }
+           }//add else
+           else{
+              k=0;
+              fwrite("  .DW ",1,6,dfp);
+              while(1){
+                    putc('$',dfp);
+                    Word2Assic((filebuf[bufindex+1]<<8)|filebuf[bufindex],buf);
+                    fwrite(buf,1,4,dfp);
+                    
+                    bufindex=bufindex+2;
+                    curaddr=curaddr+2;
+                    
+                    if(curaddr>ta) break;
+                    if(bufindex>=bufsize-1){
+                       if(len<=0){
+                          fclose(dfp);
+                          ChangeSam(0);
+                          return 1;
+                       }
+                       else{
+                          len=len+bufsize-bufindex;
+                          fseek(ofp,bufindex-bufsize,SEEK_CUR);
+                          if(len>=FB){
+                             bufsize=FB;
+                             len=len-FB;
+                          }
+                          else{
+                             bufsize=len;
+                             len=0;
+                          }
+                          fread(filebuf,1,bufsize,ofp);
+                          bufindex=0;
+                          DrawPro((l-len)/p);
+                       }
+                    }
+                    k=(k+1)&0x07;
+                    if(!k){
+                       putc(0x0d,dfp);
+                       putc(0x0a,dfp);
+                       fwrite("  .DW ",1,6,dfp);
+                    }
+                    else putc(',',dfp);
+                }//while(1)
+              }//add else  
+              putc(0x0d,dfp);
+              putc(0x0a,dfp);
+           }//if
+           else{
+              if(curaddr==((adrlist[ai][0]<<8)|adrlist[ai][1])){
+                 ai++;
+                 SetLabel(curaddr,dfp);
+              }
+              step=length[DasmByte()];
+              fwrite("  ",1,2,dfp);
+              fwrite(dbuf,1,strlen(dbuf),dfp);
+              putc(0x0d,dfp);
+              putc(0x0a,dfp);
+              curaddr=curaddr+step;
+              bufindex=bufindex+step;
+           }
+           DrawPro((l-len)/p);
+           if(bufindex+2>=bufsize) tag=1;
+     }//while(1)
+     fclose(dfp);
+     ChangeSam(0);
+     DrawPro(10);
+     return 1;
+}
+
+long SaveAddrList(char fp){
+     int k;
+     char buf[6];
+     fwrite(";*****零页地址列表*****",1,23,fp);
+     for(k=0;k<zlnum;k++){
+         putc(0x0d,fp);
+         putc(0x0a,fp);
+         putc('z',fp);
+         Byte2Assic(zerlist[k],buf);
+         fwrite(buf,1,2,fp);
+         fwrite("    ",1,4,fp);
+         putc('=',fp);
+         putc('$',fp);
+         fwrite(buf,1,2,fp);
+     }
+     
+     putc(0x0d,fp);
+     putc(0x0a,fp);
+     putc(0x0d,fp);
+     putc(0x0a,fp);
+     fwrite(";*****地址    列表*****",1,23,fp);
+     for(k=0;k<alnum;k++){
+         putc(0x0d,fp);
+         putc(0x0a,fp);
+         putc('a',fp);
+         Word2Assic((adrlist[k][0]<<8)|adrlist[k][1],buf);
+         fwrite(buf,1,4,fp);
+         fwrite("  ",1,2,fp);
+         putc('=',fp);
+         putc('$',fp);
+         fwrite(buf,1,4,fp);
+     }
+     
+     putc(0x0d,fp);
+     putc(0x0a,fp);
+     putc(0x0d,fp);
+     putc(0x0a,fp);
+     fwrite(";*****中断    列表*****",1,23,fp);
+     for(k=0;k<blnum;k++){
+         putc(0x0d,fp);
+         putc(0x0a,fp);
+         putc('i',fp);
+         Word2Assic((brelist[k][0]<<8)|brelist[k][1],buf);
+         fwrite(buf,1,4,fp);
+         fwrite("  ",1,2,fp);
+         putc('=',fp);
+         putc('$',fp);
+         fwrite(buf,1,4,fp);
+     }
+     fclose(fp);
+     return 1;
+}
+     
+void WinMain(){
+    char ofp,dfp,afp,tag,ch,key,val[12];
+    int  odp,ddp,adp,k;
+    long startaddr,startfile,endfile,ta,tca;
+    char odir[5][16],ddir[5][16],adir[5][16],defn[16],asmn[16],tc;
+    strcpy(odir[0],"/");
+    strcpy(odir[1],"应用程序");
+    if(ChDir("/应用程序")) odp=1;
+    else                  odp=0;
+    while(1){
+        odp=SelectFile(odir,odp);
+        if(odp<0) break;
+        if((ofp=OpenFile(odir,odp,"r"))==NULL){
+           MsgBox(18,16,0,"文件打开失败!",0,MB_SWT);
+           Delay(200);
+           continue;
+        }
+        k=0;
+        while(odir[odp+1][k]!=0&&odir[odp+1][k]!='.'&&k<=10){
+              defn[k]=odir[odp+1][k];
+              asmn[k]=odir[odp+1][k];
+              k++;
+        }
+        strcpy(defn+k,".def");
+        strcpy(asmn+k,".asm");
+        fseek(ofp,0,SEEK_END);
+        filesize=ftell(ofp);
+
+//******************************************************
+     memset(val,0xff,12);
+setloop:
+     ClearScreen();
+     Refresh();
+     if(!InputHex(10,8,"汇编设置","文件打开位置:+汇编起始地址:",val)){
+        if(!MsgBox(2,12,0,"放弃反汇编该程序?","YES+NO",MB_QST)){fclose(ofp); continue;}
+        else                                   goto setloop;
+     }
+     startfile=0;
+     startaddr=0;
+     for(k=0;val[k]!=0xff;k++) startfile=(startfile<<4)+val[k];
+     for(k++;val[k]!=0xff;k++) startaddr=(startaddr<<4)+val[k];
+     if(startfile>=filesize){
+        MsgBox(12,16,0,"文件打开位置过大!",0,0);
+        Delay(DTERR);
+        goto setloop;
+     }      
+//***************************************************  
+        curaddr=startaddr;
+        curfile=startfile;
+        
+        alnum=0;
+        dlnum=0;
+        
+        while(1){
+           fseek(ofp,curfile,SEEK_SET);
+           memset(filebuf,0xff,18);
+           fread(filebuf,1,18,ofp);
+           tca=curaddr;
+           bufindex=0;
+           SetScreen(1);
+           SetTextbuf();
+           UpdateLCD(0);
+           curaddr =tca;
+getkey:
+           key=getchar();
+           if(key==0x1b){
+              if(!MsgBox(4,8,odir[odp+1],"退出反汇编该程序?","确定+取消",MB_QST)){
+                 fclose(ofp);
+                 break;
+              }
+              continue;
+           }
+           if(key==21  ){
+              if(curfile+alllen<filesize){
+                curaddr=curaddr+firstlen;
+                curfile=curfile+firstlen;
+                continue;
+              }
+           }
+           if(key==14  ){
+              if(curfile+alllen<filesize){
+                curaddr=curaddr+alllen;
+                curfile=curfile+alllen;
+                continue;
+              }
+           }
+           if(key==20  ){
+              if(curfile>startfile){//1
+                 if(curfile>startfile+1){//3
+                    fseek(ofp,curfile-2,SEEK_SET);
+                    ch=getc(ofp);
+                    if(length[mod[ch]]==2){//4
+                       curfile=curfile-2;
+                       curaddr=curaddr-2;
+                       continue;
+                    }//4
+                    if(curfile>startfile+2){//5
+                       fseek(ofp,curfile-3,SEEK_SET);
+                       ch=getc(ofp);
+                       if(length[mod[ch]]==3){//6
+                          curfile=curfile-3;
+                          curaddr=curaddr-3;
+                          continue;
+                       }//6
+                    }//5
+                 
+              }//3
+              fseek(ofp,curfile-1,SEEK_SET);
+              ch=getc(ofp);
+              if(mod[ch]!=12&&length[mod[ch]]==1){//2
+                 curfile--;
+                 curaddr--;
+                 continue;
+                }//2
+             }//1
+           }
+           if(key==22&&curfile+alllen<filesize){
+              curfile++;
+              curaddr++;
+              continue;
+           }
+           if(key==23&&curfile>startfile){
+              curfile--;
+              curaddr--;
+              continue;
+           }
+           if(key==0x20){
+              ta=GetAddr();
+              if(ta>=startaddr&&ta<filesize+startaddr-startfile){
+                 curfile=ta-curaddr+curfile;
+                 curaddr=ta;
+              }
+              continue;
+           }
+           if(key=='r'){
+              ShowDataList();
+              continue;
+           }
+           if(key==28){//f1
+              InsertDataList();
+              continue;
+           }
+           if(key=='s'){
+              if(!MsgBox(2,8,0,"保存当前数据列表？+ 将覆盖以前存档!","确定+取消",MB_QST)){
+                 if(!SaveDataInf()) MsgBox(16,10,"Message","存档保存失败！",0,MB_SWT);
+                 else               MsgBox(16,10,"Message","存档保存成功！",0,MB_INF); 
+                 Delay(DTERR);
+              }
+              continue;
+           }
+           if(key=='l'){
+              if(!MsgBox(2,8,0,"读取以前数据存档？+ 将覆盖当前列表!","确定+取消",MB_QST)){
+                 if(!LoadDataInf()) MsgBox(16,10,"Message","存档读取失败！",0,MB_SWT);
+                 else               MsgBox(16,10,"Message","存档读取成功！",0,MB_INF); 
+                 Delay(DTERR);
+              }
+              continue;
+           }
+           if(key=='d'){//debug
+              memset(val,0xff,6);
+              if(InputHex(10,10,"反汇编设置","文件结束位置:",val)==0) continue;
+              k=0;
+              endfile=0;
+              while(val[k]!=0xff)endfile=(endfile<<4)+val[k++];
+              if(endfile>filesize)  endfile=filesize;
+              InitAddrList(ofp,startfile,endfile,startaddr);
+              ChDir("/文本文件");
+              dfp=fopen(asmn,"w");
+              DasmFileSim(ofp,startfile,endfile,startaddr,dfp);
+              k=fopen(defn,"w");
+              SaveAddrList(k);
+              MsgBox(10,10,"MsgBox","反汇编已完成!","OK",MB_INF);
+              fclose(ofp);
+              break;
+           }
+           goto getkey;
+        }//while
+    }//while
+}
+void main(){
+    WinMain();
+}    
+    
+     
+  
+ 
+
+          
+       
+       
+       
+    
+    
+    
+
+
+    
+                   
