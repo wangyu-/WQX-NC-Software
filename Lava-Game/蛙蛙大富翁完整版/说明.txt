@@ -1,0 +1,4 @@
+此版本为完整版，包含了游戏的所有功能。 :)
+RichPic.dat，RichMap.dat放入LavaData文件夹内使用。
+游戏中会在LavaData生成RichCfig.dat和RichSav1.dat,RichSav2.dat,RichSav3.dat,RichSav4.dat文件。
+存盘后的游戏可以脱离游戏地图使用。
