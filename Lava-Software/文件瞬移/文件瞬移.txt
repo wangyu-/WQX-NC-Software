@@ -1,0 +1,159 @@
+/*
+本程序采用读写目录的方式来直接改变文件位置实现移动文件，与以前pacmgr式的传统“读文件-写文件-删文件”方式相比有以下优点：
+
+★①速度快，特别是移动很大的文件时更体现速度优势。
+★②擦写闪存块数少，从而提高闪存寿命并节省耗电。不管移动多大的文件都只要写两块闪存，而用传统方法移一个数MB的文件要写上百块闪存！
+★③剩余空间只要还剩2个扇区（一般32KB）便可移文件，而传统方式必需保证剩余空间大于移动文件的大小。
+★④能移动包括僵尸文件在内的所有文件。（其实用这种方法是可以实现非根目录下的文件夹移动，但用FileList有些麻烦本软件不提供）
+ 
+
+当然也有缺点：
+1.只支持文件系统与NC3000相同的机型（也就是能用 E路客 的 文件夹管理.lav 的机型），目前据我所知有：
+2.不支持对根目录下的文件的移动，不支持把文件移到根目录。
+
+注意：请勿在电量不足时移动文件，有丢失目录信息的危险！
+ 
+    这种方法其实很早就有人提到了，可是我左等右等都不见有软件支持，郁闷，只能自己写。本软件开源，我十分希望像《文件夹助手》这样的文件管理软件能加入本功能，当然传统方式有时也有用，不必删除。
+另外：把本程序“擦除源目录该文件信息”部份去掉就能实现“文件映射”
+把“写入该文件信息至目标目录”去掉就能实现“删除僵尸文件”。
+*/
+
+#define KEY_ESC      27
+#define MAX_F_NUM    255
+//这个常量是一个目录的最大文件数
+
+int filenum;
+//源目录文件数+1
+int inode;
+//文件号
+char filename[16];
+//文件名
+int seeknum;
+//文件在源目录序数
+
+
+char fp1,fp2;
+
+
+
+//下面选择文件或目录，nowd变为所选路径，mode为选文件或目录
+void filecho(char mode)
+{
+char i;
+char fname[20];
+char nowd[80];
+strcpy(nowd,"/");
+ChDir("/");
+while(1){
+if(!FileList(fname)||!strcmp(fname,".."))
+{
+if(!strcmp(nowd,"/"))break;
+for(i=strlen(nowd);i>0&&nowd[i]!='/';i--);
+if(i>0)nowd[i]=0;else strcpy(nowd,"/");
+if(!strcmp(fname,"..")&&mode==1)return;
+ChDir(nowd);continue;
+}
+if(ChDir(fname))
+{
+if(!strcmp(nowd,"/"))strcpy(nowd,"");
+sprintf(nowd,"%s/%s",nowd,fname);
+continue;
+}
+strcpy(filename,fname);
+break;
+}
+}
+
+
+//下面读取源文件信息（文件名、文件号、文件序数和源目录文件数）
+char filefrom()
+{
+char tempa,tempb;
+long tempc;
+char ld[15];
+
+SetScreen(0);
+filecho(0);
+SetScreen(1);
+if(!(fp1=fopen("","r+"))){printf("无法读取源信息!\n原因:你选择了根目录文件或只读目录下的文件!");fclose(fp1);getchar();return 0;}
+filenum=0;
+fseek(fp1,0,0);
+do
+{
+tempa=getc(fp1);
+tempb=getc(fp1);
+tempc=tempb*256+tempa;
+fread(ld,1,14,fp1);
+if(!strcmp(filename,ld)){seeknum=filenum;inode=tempc;}
+filenum++;
+}
+while(tempc<65535);
+filenum--;
+return 1;
+}
+
+//下面读取目标目录并移文件
+char fileto()
+{
+int filecount;
+char templist[(MAX_F_NUM+1)*16];
+char tempdata[16];
+long tempc;
+
+filecho(1);
+SetScreen(1);
+if(!(fp2=fopen("","r+"))){printf("无法读取目标信息!\n原因:你选择了根目录或只读目录或目标目录与源目录相同!");fclose(fp1);fclose(fp2);getchar();return 0;}
+printf("Moving...");
+//下面数出目标目录文件个数，并写入该文件信息
+filecount=0;
+fseek(fp2,0,0);
+do
+{
+fread(tempdata,1,16,fp2);
+tempc=tempdata[0]+tempdata[1]*256;
+filecount++;
+}
+while(tempc<65535);
+filecount--;
+fseek(fp2,filecount*16,0);
+tempdata[1]=inode/256;
+tempdata[0]=inode%256;
+putc(tempdata[0],fp2);
+putc(tempdata[1],fp2);
+fwrite(filename,1,14,fp2);
+fclose(fp2);
+
+
+//下面擦除源目录中的该文件信息
+fseek(fp1,(seeknum+1)*16,0);
+fread(templist,1,(filenum-seeknum)*16,fp1);
+fseek(fp1,seeknum*16,0);
+fwrite(templist,1,(filenum-seeknum)*16,fp1);
+fclose(fp1);
+return 1;
+}
+
+
+void main()
+{
+char key;
+START:
+SetScreen(1);
+printf("按任意键开始选择源文件\n本程序不支持根目录文件!");
+key=getchar();
+if(key==KEY_ESC)goto END;
+if(!filefrom())goto START;
+START2:
+SetScreen(1);
+printf("按任意键选择目标目录\n(进入目录后选“..”即可)\n本程序不支持根目录文件!");
+key=getchar();
+if(key==KEY_ESC){fclose(fp1);goto END;}
+if(!fileto())goto END;
+printf("OK!");
+getchar();
+END:
+SetScreen(0);
+Locate(2,2);
+printf("By DojoSoft 2007");
+getchar();
+}

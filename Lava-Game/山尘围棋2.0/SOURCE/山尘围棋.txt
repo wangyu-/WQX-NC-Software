@@ -1,0 +1,1020 @@
+//----------------------------------------
+//	<<山尘围棋 ver2.00>>
+//			
+//			by 山尘(SHARP_APPLE)
+//			   QQ_185027516
+//
+//			   2004.4.18
+//---------------------------------------
+#define      OK  1
+#define      NO  0
+#define      YES 1
+#define    TRUE  1
+#define   FALSE  0
+//----------------------
+#define      UP  0x14 
+#define    DOWN  0x15 
+#define    LEFT  0x17 
+#define   RIGHT  0x16 
+#define   ENTER  0x0d
+#define  ESCAPE  0x1b
+#define  SHIFT   0x1a
+#define  NETKEY  0x8c
+#define  F1 	  0x1c
+#define  F2  	  0x1d
+#define  F3  	  0x1e
+#define  F4  	  0x1f
+#define  EXIT    27
+#define  JUMP    27
+#define  HELP	  25
+#define  PGUP	  19
+#define  PGDN    14
+#define  DOTKEY  46
+#define  BLANKKEY 32
+#define  CPR	  20
+//----------------------
+#define  BLANK 	0
+#define  LEFTTYPE	3
+#define  RIGHTYPE 	4
+#define  TopOffsetTYPE 	5
+#define  BUTTOMTYPE 	6
+#define  CORNER00	7
+#define  CORNER01	8
+#define  CORNER10	9
+#define  CORNER11	10
+#define  STAR 		11
+#define  NULLTYPE 	12
+//---------------------
+#define  SEARCH_STKLEN		150
+#define  REMOVED_STKLEN	256
+#define  BACK_MAX_TIMES	350	
+#define  SPLIT_DELAY_TIME 	2000	//ms
+#define  FLASH_TIME 		120	
+//---------------------
+
+char Picture_Qi[][8]={
+        		0x10,0x10,0x10,0xff,0x10,0x10,0x10,0x10,
+	               0x3c,0x42,0x99,0x85,0x81,0x81,0x42,0x3c,
+			0x3c,0x7e,0xe7,0xfb,0xff,0xff,0x7e,0x3c,
+			0xd0,0xd0,0xd0,0xdf,0xd0,0xd0,0xd0,0xd0,
+			0x16,0x16,0x16,0xf6,0x16,0x16,0x16,0x16,
+                      0xff,0xff,0x00,0xff,0x10,0x10,0x10,0x10,
+                      0x10,0x10,0x10,0xff,0x00,0xff,0xff,0x00,
+			0xff,0xff,0xc0,0xdf,0xd0,0xd0,0xd0,0xd0,
+			0xfe,0xfe,0x06,0xf6,0x16,0x16,0x16,0x16,
+			0xd0,0xd0,0xd0,0xdf,0xc0,0xff,0xff,0x00,
+			0x16,0x16,0x16,0xf6,0x06,0xfe,0xfe,0x00,
+			0x10,0x38,0x7c,0xff,0x7c,0x38,0x10,0x10,
+                       0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+			0x00,0x3c,0x42,0x5a,0x5a,0x42,0x3c,0x00
+			};//图象数据
+
+
+int dxx[4]={ 0xffff,0x0000,0x0001,0x0000 };//四个方向坐标增量
+int dyy[4]={ 0x0000,0xffff,0x0000,0x0001 };
+int Shou,RmvdFlagStack_Top,RedoTimesMax;
+
+char TopOffset,SearchStackTop,CursorX,CursorY,Turn,SearchType,
+     RmvdStkTop,DoTimes,WDO=0,Auto,BuZi,FlashSwitch=TRUE,FlashAlert=TRUE,Dead,
+
+     Boardmtr[20][19],Foot[19][19],RmvdFlagStack[BACK_MAX_TIMES+2],
+     FileName[30]={"/LavaData/"},QiPuINFO[156];
+
+struct strQiZi
+{char x;
+ char y;
+};
+
+struct strQiZi SearchStack[SEARCH_STKLEN],RemovedStack[REMOVED_STKLEN],PutDownXY_Stack[BACK_MAX_TIMES+2];
+
+
+//堆栈说明:	SearchStack:棋块搜索堆栈   RemovedStack：移子堆栈
+//		 	RmvdFlagStack：标记每一步压栈时对应的移子堆栈顶部
+//			PutDownXY_Stack:下子坐标堆栈
+//----------------------
+
+
+int IsInSight(int y)//Y行是否在屏幕视界中
+{
+ if(y<TopOffset||y>TopOffset+9)
+      return FALSE;
+ else 
+      return TRUE;
+ }
+
+
+
+void InitBack()	//初始化棋谱堆栈
+{
+ RedoTimesMax=0;
+ RmvdStkTop=0 ;
+ RmvdFlagStack_Top=0;
+ }
+
+
+
+void InitFoot()	//初始化足迹
+ {
+ int i;
+ for(i=0;i<361;i++)Foot[0][i]=0;
+ }
+
+void InitRemovedSta()	//半初始化移子堆栈，即将堆栈顶部指针置于刚走过的那一步
+ {
+ RmvdStkTop=RmvdFlagStack[RmvdFlagStack_Top];
+ }
+
+
+
+void InitSearchStack()	//初始化遍历堆栈
+ {
+  SearchStackTop=0;
+  InitFoot();
+ }
+
+
+
+void Init()	//全体初始化（新局）
+ {
+  int i;
+  TopOffset=9; CursorX=3; CursorY=7;BuZi=0;
+  Turn=1;Auto=1;Shou=1;DoTimes=0;QiPuINFO[0]=0;
+  InitBack();
+  InitRemovedSta();
+  for(i=0;i<365;i++)Boardmtr[0][i]=0;
+  }
+
+
+
+int Message(int s,int NeedConfirm,int DelayTime)	
+//画对话框(WDO是竖直偏移量WindowsDisplayOffSetScreenTopOffset）
+{
+ int i,len;
+ char Key;
+ SetScreen(0);
+ len=strlen(s);
+ for(i=0;i<3;i++)
+    {
+	Block(72-len*3+i,11+i+WDO,83+len*3+i,30+i+WDO,1);
+	Block(73-len*3+i,12+i+WDO,82+len*3+i,29+i+WDO,0);
+	 }
+ TextOut(80-len*3,18+WDO,s,1);
+ Refresh();
+ if(NeedConfirm)
+  {
+  Key=getchar();
+  if(Key=='y')
+     return TRUE;
+  else 
+     return FALSE;
+  }
+//else
+ Delay(DelayTime);
+}
+
+
+
+void DrawQiZi(char x,char y,int type)		//在屏幕 （x*8,y*8） 处画棋子
+{
+WriteBlock(++x*8,y*8,8,8,1,Picture_Qi[type]);
+}
+
+
+
+void DrawBlank(char x,char y)			//在棋盘坐标x,y 无子处画棋盘
+{
+ int temp;
+ temp=0;
+ if(y==0)temp=TopOffsetTYPE;
+ if(y==18)temp=BUTTOMTYPE;
+ if(x==0)temp=LEFTTYPE;
+ if(x==18)temp=RIGHTYPE;
+ if(!x&&!y)temp=CORNER00;
+ if(x==18&&!y)temp=CORNER01;
+ if(!x&&y==18)temp=CORNER10;
+ if(x==18&&y==18)temp=CORNER11;
+ if((x+3)%6==0 && (y+3)%6==0)temp=STAR;
+ DrawQiZi(x,y-TopOffset,temp);
+}
+
+
+    		
+void DrawScroll()
+ {
+ int i;i=9;
+ Block(0,0,7,79,0);
+ Rectangle(1,10,6,70,1);
+ Block(3,63*TopOffset/19+12,4,63*(TopOffset+i)/19+9,1); 
+ DrawQiZi(-1,Turn*i,Turn+1);
+ }
+
+
+
+void DrawBoardXY(int x,int y)		//画棋盘上x,y处的棋子
+ {
+  if(!IsInSight(y))return;
+  if(!Boardmtr[x][y])
+    DrawBlank(x,y);
+  else
+    DrawQiZi(x,y-TopOffset,Boardmtr[x][y]);
+  }
+
+
+
+void DrawFullScreen()		//画整屏
+{
+ int i,k,Post;
+ Block(0,0,159,79,0);
+ for(i=0;i<20;i++)Rectangle(i*8+3,0,i*8+3,79,1);
+ for(i=0;i<10;i++)Rectangle(12,i*8+3,155,i*8+3,1);
+ if(!TopOffset){Block(12,0,155,2,0);Block(12,0,155,1,1);}
+ if(TopOffset==9){Block(12,76,155,79,0);Block(12,77,155,78,1);}
+ Rectangle(8,0,9,79,1);
+ Rectangle(157,0,158,79,1);
+ for(k=0;k<10;k++)
+ 	for(i=0;i<19;i++)
+       		if(Boardmtr[i][k+TopOffset])
+			DrawQiZi(i,k,Boardmtr[i][k+TopOffset]);
+ for(k=3;k<16;k=k+6)
+	for(i=3;i<16;i=i+6)
+		DrawBoardXY(i,k);
+DrawBoardXY(0,0);
+DrawBoardXY(0,18);
+DrawBoardXY(18,0);
+DrawBoardXY(18,18);
+DrawScroll();
+Refresh();
+}
+
+
+
+void DrawCurrent()	//重绘当前坐标处棋子
+{
+ int t;t=CursorY+TopOffset;
+ if(!Boardmtr[CursorX][t])       
+   DrawBlank(CursorX,t);
+ else
+   DrawQiZi(CursorX,CursorY,Boardmtr[CursorX][t]);
+   Refresh();
+ }
+
+
+
+void DrawFullBoard()	//全局
+{
+ int i,k,x,y;
+ char ch;
+ ClearScreen();
+ TextOut(28,5, "全",1);
+ TextOut(28,21,"局",1);
+ TextOut(28,37,"浏",1);
+ TextOut(28,53,"览",1);
+ Rectangle(22,0,45,70,1);
+ Rectangle(24,2,43,68,1);
+ Rectangle(54,0,130,76,1);
+ DrawQiZi(3,9,Turn+1);
+for(i=0;i<19;i++){Block(56,i*4+2,128,i*4+2,1);Block(i*4+56,3,i*4+56,74,1);}
+for(i=0;i<19;i++)
+  for(k=0;k<19;k++)
+  {
+   x=56+i*4;y=k*4+2;
+   if(Boardmtr[i][k]){
+			Block(x-2,y-1,x+2,y+1,1);
+			Block(x-1,y-2,x+1,y+2,1);
+			if(Boardmtr[i][k]==1)
+				Block(x-1,y-1,x+1,y+1,0); 
+                    }
+
+   }
+Refresh();
+getchar();
+ClearScreen();
+ }
+
+
+
+void  FlashXY(int x,int y)	//在x,y处闪动
+{
+ int i;
+ if(!FlashSwitch)return;
+    for(i=0;i<3;i++)
+    {
+	DrawQiZi(x,y-TopOffset,NULLTYPE);
+	Refresh();
+	Delay(FLASH_TIME);
+       DrawBoardXY(x,y);
+	Refresh();
+	Delay(FLASH_TIME);
+	 }
+ }
+
+
+
+int IsInBoard(char x,char y)	//坐标（x,y）是否在棋盘内
+{
+if(x<0||y<0||x>18||y>18)return FALSE;
+else return TRUE;
+}
+
+
+void Search(char x,char y)	//递归遍历x,y处的棋块
+{
+int i;
+if(SearchType==BLANK||(!IsInBoard(x,y))) return;
+if(Foot[x][y])return;
+if(!Boardmtr[x][y])Dead=FALSE;
+if(Boardmtr[x][y]!=SearchType)return;
+Foot[x][y]=TRUE;
+SearchStackTop++;
+SearchStack[SearchStackTop].x=x;
+SearchStack[SearchStackTop].y=y;
+for(i=0;i<4;i++)
+Search(x+dxx[i],y+dyy[i]);
+}
+
+
+
+void Remove()		//移除刚经搜索的棋块
+ {
+ int i;
+ for(i=SearchStackTop;i>0;i--)
+  {
+  Boardmtr[SearchStack[i].x][SearchStack[i].y]=0;
+  RemovedStack[++RmvdStkTop].x=SearchStack[i].x;
+  RemovedStack[RmvdStkTop].y=SearchStack[i].y;
+  }
+ InitFoot();
+ }
+
+
+
+int IsDead(char x, char y)	//棋块死活
+{
+ InitSearchStack();
+ Dead=TRUE;
+ SearchType=Boardmtr[x][y];
+ Search(x,y);
+ return Dead;
+ }
+
+
+
+int IsDeadRound(char x,char y)	//x,y处周围是否有死子
+{
+ int i,tx,ty;
+  for(i=0;i<4;i++)
+  {
+  tx=x+dxx[i];ty=y+dyy[i];
+   if(IsInBoard(tx,ty))
+     if(Boardmtr[tx][ty]==2-Turn)
+      if(IsDead(tx,ty))
+       return TRUE;
+   }
+ return FALSE;
+ }
+
+
+
+void RemoveRound(char x,char y)	//移除x,y周围的死子
+ {int i,tx,ty;
+ InitRemovedSta();
+ for(i=0;i<4;i++)
+  {
+  tx=x+dxx[i];ty=y+dyy[i];
+  if(IsInBoard(tx,ty))
+   if(Boardmtr[tx][ty]==3-Boardmtr[x][y])
+    if(IsDead(tx,ty))Remove();
+  }
+ RmvdFlagStack[RmvdFlagStack_Top+1]=RmvdStkTop;
+ Shou++;
+ }
+
+
+
+void Push(char x,char y)		//将x,y及周围的死子压入堆栈
+{int i,temp;
+ if(RmvdFlagStack_Top==BACK_MAX_TIMES)
+ 	{
+ 	temp=RmvdFlagStack[1];
+ 	RmvdStkTop=RmvdStkTop-temp;
+ 	for(i=1;i<=RmvdStkTop;i++)
+	 	{
+ 		RemovedStack[i].x=RemovedStack[i+temp].x;
+		RemovedStack[i].y=RemovedStack[i+temp].y;
+ 		}
+
+	 for(i=0;i<=BACK_MAX_TIMES+1;i++)
+         {
+		  PutDownXY_Stack[i].x=PutDownXY_Stack[i+1].x;
+		  PutDownXY_Stack[i].y=PutDownXY_Stack[i+1].y;
+		  RmvdFlagStack[i]=RmvdFlagStack[i+1]-temp;
+		  }
+	}//endif
+
+ else RmvdFlagStack_Top++;//endelse
+
+ RedoTimesMax=RmvdFlagStack_Top;
+ PutDownXY_Stack[RmvdFlagStack_Top].x=x;
+ PutDownXY_Stack[RmvdFlagStack_Top].y=y;
+ }
+
+
+
+   void SetScreenTopOffset(char y)		//调整y方向偏移量TopOffset
+ {
+  if(!IsInSight(y))
+  {
+   	if(y>12)TopOffset=9;
+	else 
+ 		if(y<6)TopOffset=0;
+		else
+		  TopOffset=6;
+   DrawFullScreen();
+	}
+  }
+
+
+
+ void ReUnSta(int type)	//这是Redo()及Undo()的共用体
+{
+int i;
+char x,y;
+Boardmtr[PutDownXY_Stack[RmvdFlagStack_Top+1].x][PutDownXY_Stack[RmvdFlagStack_Top+1].y]=(1+Turn)*(1-type);
+Turn=1-Turn;
+for(i=RmvdFlagStack[RmvdFlagStack_Top]+1;i<=RmvdFlagStack[RmvdFlagStack_Top+1];i++)
+    {
+	 Boardmtr[RemovedStack[i].x][RemovedStack[i].y]=(2-Turn)*type;
+	 if(FlashAlert)DrawBoardXY(RemovedStack[i].x,RemovedStack[i].y);
+     }
+
+if(FlashAlert){  x=PutDownXY_Stack[RmvdFlagStack_Top+1].x;
+		y=PutDownXY_Stack[RmvdFlagStack_Top+1].y;
+		SetScreenTopOffset(y);
+    		DrawScroll();
+		DrawBoardXY(x,y);
+	        Refresh();
+		FlashXY(x,y);
+	       }
+   }
+
+
+
+void  Undo(int times)	//撤销times步棋
+{
+	  while(times--)
+	  {
+    	  if(!RmvdFlagStack_Top){
+	               Beep();
+				   Message("已到底部！",0,50);
+				   DrawFullScreen();
+				   return;
+				   }
+	  RmvdFlagStack_Top--;
+	  Shou--;
+      	  ReUnSta(1);
+         }
+}
+
+
+
+void Redo(int times)	//重走times步棋
+{
+int i;
+while(times--)
+{
+ if(RmvdFlagStack_Top==RedoTimesMax){
+		                 Beep();Message("已到顶部！",0,50);
+				  DrawFullScreen();
+				  return;
+				  }
+ ReUnSta(0);
+ RmvdFlagStack_Top++;
+ Shou++;
+  }
+ }
+
+
+
+void PutDown(int x,int y)	//经判断确定，在x,y处走棋
+{
+ int t;
+ if(!IsInBoard(x,y))return;
+ Boardmtr[x][y]=1+Turn;
+ RemoveRound(x,y);
+ Push(x,y);
+ if(!BuZi)Turn=1-Turn;
+ if(FlashAlert){
+	              t=FlashSwitch;
+	              FlashSwitch=0;
+		      Undo(1);Redo(1);
+		      FlashSwitch=t;
+			 }
+ DoTimes++;
+ }
+
+
+
+int GetFileName(int s,int iSGF)
+{
+ int i;
+ char ch,Caps,HuoZuiCap,Temp[13];
+i=0;Caps=1; HuoZuiCap=1;Temp[0]=0;FileName[10]=0;
+Locate(0,0);
+printf("%s目录:.%s\n文件:*\n\n",s,FileName);
+printf("********************");
+Locate(3,0);printf("CAPS:  [F1]   [F3]");
+do
+{
+Locate(2,5);
+printf("%s ",Temp);
+Locate(2,14);
+if(iSGF)
+	if(HuoZuiCap)printf(".SGF");
+	else printf(".sgf");
+else   if(HuoZuiCap)printf(".SGO");
+	else printf(".sgo");
+
+	Box(40,31,150,48,1,2);
+	ch=getchar();
+
+		if(ch==F1)Caps=1-Caps;
+		if(ch==F3)HuoZuiCap=1-HuoZuiCap;
+		if((ch==F2||ch==LEFT)&&i>0){
+						i--;
+						Temp[i]=0;
+						}
+               if((ch>='a'&&ch<='z')||ch==BLANKKEY)
+		{
+			if(i<8)
+			{
+			if(ch==BLANKKEY)ch=95;
+			else if(Caps)ch=ch-32;
+			Temp[i++]=ch;
+			Temp[i]=0;
+			}
+		}
+	}
+while(!(ch==ENTER||ch==JUMP));
+
+if(iSGF)
+	if(HuoZuiCap)strcat(Temp,".SGF");
+	else strcat(Temp,".sgf");
+else   if(HuoZuiCap)
+ 	strcat(Temp,".SGO");
+	else strcat(Temp,".sgo");
+
+strcat(FileName,Temp);
+ClearScreen();
+if(ch==JUMP)return 0;
+else return 1;
+}
+
+void putw(int i,int fp)
+{
+ putc(i,fp);
+ i=i/0x100;
+ putc(i,fp);
+}
+ 
+int getw(int fp)
+ {
+  return getc(fp)+getc(fp)*0x100;
+}
+
+void Save()
+{
+  int i,k;
+  char c,fp;
+  if(Message("保存棋局？",1,0))
+  {
+	if(!GetFileName("*****[保存棋局]*****",NO))return;
+  	if((fp=fopen(FileName, "r"))!=NULL)
+     		{
+		 fclose(fp);
+	  	 if(Message("棋谱已存在！覆盖？",1,0))ClearScreen();
+		 else return;
+		}
+  if((fp=fopen(FileName, "w"))==NULL) {
+                                    		Message("文件操作失败！",0,200);
+						return ;
+						}
+  //else
+fwrite("[SCGO_SGO]",NULL,10,fp);
+      for(i=0;i<73;i++)
+   {
+    c=0;
+    for(k=i*5;k<i*5+5;k++)c=c*3+Boardmtr[0][k];
+    putc(c,fp);
+	}
+
+putc(Turn,fp);
+putc(RmvdStkTop,fp);
+putw(RedoTimesMax,fp);
+putw(Shou,fp);
+putw(RmvdFlagStack_Top,fp);
+fwrite(PutDownXY_Stack[0],NULL,2*RedoTimesMax+2,fp);
+fwrite(RmvdFlagStack,NULL,RedoTimesMax+1,fp);
+fwrite(RemovedStack[0],NULL,2*RmvdStkTop+2,fp);
+fclose(fp);
+DoTimes=0;
+Message("保存完毕！",0,400);
+  }
+return;
+}
+
+
+
+void RemindSaving()
+{if(DoTimes>10){WDO=30;Save();WDO=0;}} 
+
+
+
+void Load()
+{ 
+  int i,k;
+  char c,fp,temp[11];temp[10]=0;
+  if(!Message("读取棋谱？",1,0))return;
+  RemindSaving();
+  if(!GetFileName("*****[读取棋谱]*****",NO))return;
+  if((fp=fopen(FileName, "r"))==NULL) 
+  {
+   Beep();
+   Message("无法打开！",0,400);
+   return ;
+   }
+   fread(temp,NULL,10,fp);
+   if(strcmp(temp,"[SCGO_SGO]")){
+				Message("文件格式不符！",0,400);
+				return;
+				}
+
+   Init();
+   for(i=0;i<73;i++)
+     {
+     c=getc(fp);
+	 for(k=i*5+4;k>=i*5;k--)
+	                       {
+				Boardmtr[0][k]=c%3;
+	                       c=c/3;
+                            }
+      }
+
+   Turn=getc(fp);
+   RmvdStkTop=getc(fp);
+   RedoTimesMax=getw(fp);
+   Shou=getw(fp);
+   RmvdFlagStack_Top=getw(fp);
+   fread(PutDownXY_Stack[0],NULL,2*RedoTimesMax+2,fp);
+   fread(RmvdFlagStack,NULL,RedoTimesMax+1,fp);
+   fread(RemovedStack[0],NULL,2*RmvdStkTop+2,fp);
+   fclose(fp);
+   Message("读取完毕！",0,200);
+   ClearScreen();
+}
+
+
+ 
+void  ExitSCGO()
+ {
+ int i;
+ RemindSaving();
+ ClearScreen();
+ for(i=0;i<6;i++)
+ Block(1+i,1+i,159-i,79-i,2);
+ TextOut(50,18,"<谢谢使用>",1);
+ TextOut(44,34,"<山 尘 制 作>",1);
+ TextOut(34,50,"<QQ : 185027516>",1);
+ Refresh();
+ while(!Inkey());
+ exit(0xff);
+ } 
+
+
+
+void PrintINFO()
+{
+ ClearScreen();
+ SetScreen(1);
+ printf("********[棋谱信息]********%s",QiPuINFO);
+ getchar();
+}
+
+
+
+void LoadSGF()
+{
+ int i,k,fp;
+ char temp[100],ch,ch1,ch2;
+ ch=0;i=0;k=0;SetScreen(1);if(!Message("读取SGF文件？",1,0))return;
+  RemindSaving();
+  if(!GetFileName("**[读取<SGF>棋谱]***",YES))return;
+  if((fp=fopen(FileName, "r"))==NULL) 
+  {
+   Beep();
+   Message("无法打开！",0,400);
+   return ;
+   }
+FlashAlert=FALSE;
+Message("数据处理中...",0,0);
+Init();
+
+LAB1:
+while(ch!=';'&&!feof(fp))
+	{
+	ch=getc(fp);
+	QiPuINFO[i++]=ch;
+	if(i>154)i--;
+	}
+ch=getc(fp);
+QiPuINFO[i++]=ch;
+if(i>155)i--;
+if(ch=='B')Turn=1;
+	else if(ch=='W')Turn=0;
+		 else goto LAB1;
+
+ch=getc(fp);
+QiPuINFO[i++]=ch;
+if(i>199)i--;
+if(ch!='[') goto LAB1;
+i=i-2; 
+QiPuINFO[i]=')';
+QiPuINFO[++i]=0;
+
+while(!feof(fp))
+{
+ch1=getc(fp)-'a';ch2=getc(fp)-'a';
+PutDown(ch1,ch2);
+do 
+{ch=getc(fp);} 
+while((ch!=';')&&(!feof(fp)));
+do 
+{ch=getc(fp);} 
+while((ch!='[')&&(!feof(fp)));
+}
+
+fclose(fp);
+Undo(RedoTimesMax);
+FlashAlert=TRUE;
+DoTimes=0;
+ClearScreen();
+Message("读取完毕！",0,500);
+PrintINFO();
+return;
+}
+
+
+
+
+void OtherOption()
+{char Key;
+SetScreen(1);
+printf("◎**其他选项**      －□×*-自动提子开关[- A -]  \n*-布子模式切换[- B -]  \n*-闪 动 开 关 [- F -]\n*-播 放 棋 谱 [- P -]");
+Box(0,0,159,79,1,2);
+Box(8,13,156,77,1,2);
+Key=getchar();
+if(Key== 'f')FlashSwitch=1-FlashSwitch;
+if(Key== 'b'){if(BuZi){BuZi=0;
+                    	Auto=1;
+			InitBack();
+			Message("退出布子模式",0,150);
+			}
+           	else  {
+		         BuZi=1;
+		         Auto=0;
+			 RmvdFlagStack_Top=-1;
+			 Shou=1;
+			 Message("进入布子模式",0,150);
+			 }
+	      InitBack();
+              DrawFullScreen();
+	   }
+
+if(Key== 'a'){
+          if(!BuZi){
+          		 Auto=1-Auto;
+		   if(Auto)Message("自动提子开",0,150);
+		   else Message("自动提子关",0,150);
+          		 DrawFullScreen();
+		   InitBack();
+		   }
+		} 
+
+if(Key== 'p'  ){
+			Message("～开始播放～",0,200);
+  			DrawFullScreen();
+			FlashAlert=TRUE;
+	               while(RmvdFlagStack_Top<RedoTimesMax && !Inkey())
+			      { 
+				  Redo(1);
+				  Delay(SPLIT_DELAY_TIME);
+				  }
+	  	       Message("～播放结束～",0,200);
+			DrawFullScreen();
+		}
+
+}
+
+void DisplayState()	//F4
+{int i;
+ char ch;
+ FlashAlert=FALSE;
+ ClearScreen();
+ SetScreen(1);
+ printf("◎山尘围棋v2.00     －□×");
+ if(BuZi)printf("*-布子模式"); 
+	 else if(Auto)printf("*-自动提子"); 
+	   	  else printf("*-手动提子");
+ printf("    总第[%d]手\n",Shou,RmvdFlagStack[RmvdFlagStack_Top]);
+
+ 
+ if(Auto)
+ 	 printf("*-快进[O/L/-] 前进[%d]手\n*-快退[I/K/^] 后退[%d]手\n",
+		RedoTimesMax-RmvdFlagStack_Top,RmvdFlagStack_Top);
+
+printf("*-其他[- E -] 提子[%d]枚\n*-SGF [- S -] 信息[X]",RmvdFlagStack[RmvdFlagStack_Top]);
+Box(0,0,159,79,1,2);
+Box(8,13,156,77,1,2);
+ch=getchar();
+ if(Auto)
+  {
+ 
+if(ch=='i'){Message("后退10手！",0,500);Undo(10);}
+if(ch=='k'){Message("后退50手！",0,500);Undo(50);}
+if(ch=='o'){Message("前进10手！",0,500);Redo(10);}
+if(ch=='l'){Message("前进50手！",0,500);Redo(50);}
+if(ch==UP){Message("前进至顶！",0,500);Redo(RedoTimesMax-RmvdFlagStack_Top);}
+if(ch==PGUP){Message("后退至底！",0,500);Undo(RmvdFlagStack_Top);}
+	 }
+if(ch=='e')OtherOption();
+if(ch==  'x')PrintINFO();
+if(ch==  's')LoadSGF();
+		 
+FlashAlert=TRUE;
+ClearScreen();
+DrawFullScreen();
+}
+
+void help()
+{}
+//--------MAIN-----------
+void main()
+{
+int m,n,t,Key,count;
+char Ckey,xx,yy,Y,LianXu;LianXu=TRUE;
+   
+Key=0;count=0;
+ClearScreen();
+Init();
+DrawFullScreen();
+Message("[山尘围棋v2]",1,0);
+DrawFullScreen();
+while(1)
+  {
+  Key=Inkey();
+  xx=CursorX*8+8;yy=CursorY*8;
+  Y=CursorY+TopOffset;
+
+  count=(count+1)%5;
+  Delay(30);
+if(count==1)Box(xx+3,yy+3,xx+4,yy+4,1,1);
+if(count==2){Box(xx+3,yy+2,xx+4,yy+5,1,1);Box(xx+2,yy+3,xx+5,yy+4,1,1);}
+if(count==3){Box(xx+2,yy+2,xx+5,yy+5,1,0);Box(xx+3,yy+3,xx+4,yy+4,1,1);}
+if(count==4)Box(xx+2,yy+2,xx+5,yy+5,1,0);
+
+if((Key==UP||Key== 's') || ((CheckKey(UP)||CheckKey('s'))&&CheckKey(DOTKEY)))
+			{
+			if(CursorY>0){DrawCurrent();CursorY--;}
+			else 
+				if(TopOffset>0){TopOffset--;DrawFullScreen();}
+				else Beep();
+			}
+
+if((Key==DOWN||Key== 'x') || ((CheckKey(DOWN)||CheckKey('x'))&&CheckKey(DOTKEY)))
+			{
+			 if(CursorY<9)
+					{DrawCurrent();
+					CursorY++;} 
+			else 
+				if(TopOffset<9){TopOffset++;DrawFullScreen();}
+				else Beep();}
+
+if((Key==LEFT||Key== 'z') || ((CheckKey(LEFT)||CheckKey('z'))&&CheckKey(DOTKEY)))
+			{DrawCurrent();
+			CursorX=(CursorX+18)%19;}
+
+if((Key==RIGHT||Key== 'c') || ((CheckKey(RIGHT)||CheckKey('c'))&&CheckKey(DOTKEY)))
+			{DrawCurrent();
+			CursorX=(CursorX+20)%19;}
+
+if(Key=='l')LianXu=1-LianXu;
+
+if(Key== PGUP||Key== 'a'){
+				 if(TopOffset>0)
+					{
+					if(TopOffset>3)TopOffset=TopOffset-3;
+						else TopOffset=0;
+			 	 	DrawFullScreen();
+					}
+		              	else Beep();
+			   }
+
+if(Key== PGDN||Key== 'd' )
+        		{
+			 if(TopOffset<9)
+		  		{
+           	    		if(TopOffset<6)TopOffset=TopOffset+3;
+		    		else TopOffset=9;
+				DrawFullScreen();
+				   }
+       		  	else Beep();
+	 		}
+
+if(Key== ENTER||Key== 'q')
+	{
+	  if(! Boardmtr[CursorX][Y])
+   		{
+		    Boardmtr[CursorX][Y]=1+Turn;
+		    if(Auto)
+  			  {
+			 if(IsDead(CursorX,Y))
+       				{
+			       if(IsDeadRound(CursorX,Y))
+       					{
+					   PutDown(CursorX,Y);
+					       }
+			       else {
+					Beep();
+				       Boardmtr[CursorX][Y]=0;
+            				}	
+       				}
+	 	         else PutDown(CursorX,Y);
+			    }
+	    	else Turn=1-Turn;
+	   if(BuZi)Turn=1-Turn;
+	    DrawScroll();
+		}
+	else Beep();
+  DrawCurrent();		
+  }
+if(Key== F1){
+		if(Message("新开一局？",1,0))
+			{RemindSaving();
+			Init();}
+		DrawFullScreen();
+		}
+
+if(Key== F2){
+		Save();
+          	DrawFullScreen();
+		}
+
+if(Key== F3){
+	      Load();
+             DrawFullScreen();
+             }
+
+if(Key== F4){
+		DisplayState();
+		Refresh();
+		}
+          
+
+
+if(Key== 't'){TopOffset=0;CursorX=3;CursorY=3;DrawFullScreen();}
+if(Key== 'y'){TopOffset=0;CursorX=9;CursorY=3;DrawFullScreen();}
+if(Key== 'u'){TopOffset=0;CursorX=15;CursorY=3;DrawFullScreen();}
+if(Key== 'g'){TopOffset=4;CursorX=3;CursorY=5;DrawFullScreen();}
+if(Key== 'h'){TopOffset=4;CursorX=9;CursorY=5;DrawFullScreen();}
+if(Key== 'j'){TopOffset=4;CursorX=15;CursorY=5;DrawFullScreen();}
+if(Key== 'b'){TopOffset=9;CursorX=3;CursorY=6;DrawFullScreen();}
+if(Key== 'n'){TopOffset=9;CursorX=9;CursorY=6;DrawFullScreen();}
+if(Key== 'm'){TopOffset=9;CursorX=15;CursorY=6;DrawFullScreen();}
+
+
+if(Key== 'l')
+           if(BuZi)
+		   {Turn=1-Turn;
+		   DrawScroll();
+		   Refresh();}
+           
+
+ if(Key== 'r')if(!Auto){
+                     Boardmtr[CursorX][Y]=0;
+                     DrawBoardXY(CursorX,Y);
+		      DrawCurrent();
+			 }
+ 		 else Beep();
+			 
+ if(Key== SHIFT){	DrawFullBoard();
+			DrawFullScreen();
+			}
+  
+if(Key== 'i')Undo(1);
+if(Key== 'o')Redo(1);
+
+if(Key==  EXIT)
+	if(Message("退出程序？",1,0))ExitSCGO();
+	else DrawFullScreen(); 
+
+  }
+}
